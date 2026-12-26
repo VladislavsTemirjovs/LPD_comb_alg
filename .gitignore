@@ -26,3 +26,10 @@ Thumbs.db
 # Local environment
 .env
 .env.*
+!.env.example
+/docs
+/local
+
+# Secrets — Timefold Enterprise license must never be committed or baked into an image
+*.pem
+timefold-license*

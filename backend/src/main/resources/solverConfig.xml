@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<solver xmlns="https://timefold.ai/xsd/solver">
+    <!-- Determinism: a fixed seed makes runs with the same step/move budget reproducible.
+         (Runs stopped by wall-clock time can still differ, because the number of steps depends on CPU speed.) -->
+    <randomSeed>0</randomSeed>
+
+    <solutionClass>lv.towerdefense.domain.DefensePlan</solutionClass>
+    <entityClass>lv.towerdefense.domain.TowerPlacement</entityClass>
+
+    <scoreDirectorFactory>
+        <constraintProviderClass>lv.towerdefense.solver.DefenseConstraintProvider</constraintProviderClass>
+    </scoreDirectorFactory>
+
+    <!-- Stop after 30 s, or earlier when the best score has not improved for 5 s. -->
+    <termination>
+        <spentLimit>PT30S</spentLimit>
+        <unimprovedSpentLimit>PT5S</unimprovedSpentLimit>
+    </termination>
+
+    <!--
+      Phase 1 - construction heuristic, FIRST_FIT: slots are processed in list order (slot-0, slot-1, ...);
+      for each slot every option is tried in value-range order (EMPTY first) and the option with the best
+      resulting score is kept; on a tie the earliest tried option wins.
+    -->
+    <constructionHeuristic>
+        <constructionHeuristicType>FIRST_FIT</constructionHeuristicType>
+    </constructionHeuristic>
+
+    <!--
+      Phase 2 - local search, Late Acceptance.
+      Neighbourhood (union, picked at random each step):
+        - ChangeMove: one slot gets another option (including EMPTY <-> tower);
+        - double ChangeMove (cartesian product of two ChangeMoves): two slots change in one move. Needed to
+          escape budget-bound local optima, e.g. "downgrade a cannon to an arrow AND build an arrow in an empty
+          slot": each half alone is either worse or over budget, together they improve the score.
+      SwapMove is left out on purpose: slots are interchangeable, so swapping the options of two slots
+      gives the same layout in game terms.
+    -->
+    <localSearch>
+        <unionMoveSelector>
+            <changeMoveSelector/>
+            <cartesianProductMoveSelector>
+                <changeMoveSelector/>
+                <changeMoveSelector/>
+            </cartesianProductMoveSelector>
+        </unionMoveSelector>
+        <acceptor>
+            <lateAcceptanceSize>400</lateAcceptanceSize>
+        </acceptor>
+        <forager>
+            <acceptedCountLimit>1</acceptedCountLimit>
+        </forager>
+    </localSearch>
+</solver>
