@@ -1,0 +1,28 @@
+# Claude Code — local instructions, not part of the submission
+CLAUDE.md
+.claude/
+
+# Java / Maven
+target/
+*.class
+*.log
+hs_err_pid*
+
+# Node / Vue frontend
+node_modules/
+dist/
+.vite/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local environment
+.env
+.env.*
