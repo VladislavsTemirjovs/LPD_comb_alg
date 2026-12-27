@@ -53,7 +53,7 @@ class RouteCoverageTest {
 
     @Test
     void largerRangeNeverCoversFewerSamples() {
-        var route = ScenarioLoader.loadFromClasspath("scenarios/xs-8x8.json").map().route();
+        var route = ScenarioLoader.loadFromClasspath("scenarios/xs-8x8.json").map().pathCells();
         Position tower = new Position(3, 3);
         int previous = -1;
         for (double range = 0.5; range <= 8.0; range += 0.25) {
@@ -72,12 +72,15 @@ class RouteCoverageTest {
         Map<String, TowerOption> byId = plan.getTowerOptions().stream()
                 .collect(Collectors.toMap(TowerOption::getId, Function.identity()));
 
-        // c01 = (1,0): arrow r=2 covers (0,1),(1,1),(2,1); cannon r=3 also (3,1)
-        assertThat(coverage.get("c01/arrow")).isEqualTo(3);
-        assertThat(coverage.get("c01/cannon")).isEqualTo(4);
+        // c1-0 = (1,0): ice r=2 covers (0,1),(1,1),(2,1); archer r=2.5 also (3,1)
+        assertThat(coverage.get("c1-0/ice")).isEqualTo(3);
+        assertThat(coverage.get("c1-0/archer")).isEqualTo(4);
+        assertThat(coverage.get("c1-0/magic")).isEqualTo(4);
         // values cross-checked with an independent script
-        assertThat(coverage.get("c15/arrow")).isEqualTo(7);
-        assertThat(coverage.get("c10/cannon")).isEqualTo(13);
+        assertThat(coverage.get("c2-5/ice")).isEqualTo(7);
+        assertThat(coverage.get("c2-5/archer")).isEqualTo(9);
+        assertThat(coverage.get("c3-3/cannon")).isEqualTo(13);
+        assertThat(coverage.get("c4-2/cannon")).isEqualTo(12);
         assertThat(coverage.get("EMPTY")).isZero();
         assertThat(byId.values()).allMatch(o -> o.getRouteCoverage() >= 0);
     }

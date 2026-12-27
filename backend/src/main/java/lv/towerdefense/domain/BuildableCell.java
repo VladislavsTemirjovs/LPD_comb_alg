@@ -1,7 +1,8 @@
 package lv.towerdefense.domain;
 
 /**
- * A grid cell on which a tower may be built. Only cells listed explicitly in the scenario are buildable.
+ * A grid cell on which a tower may be built: every cell that is neither on a route nor an obstacle (see
+ * {@link GameMap#derive}).
  */
 public record BuildableCell(String id, int x, int y) {
 

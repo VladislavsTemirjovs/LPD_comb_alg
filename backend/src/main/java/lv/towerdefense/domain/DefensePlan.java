@@ -27,6 +27,10 @@ public class DefensePlan {
     @ProblemFactProperty
     private DefenseLimits limits;
 
+    /** Which soft criteria count and how much. */
+    @ProblemFactProperty
+    private EvaluationWeights weights;
+
     /** All values a slot may take: {@link TowerOption#EMPTY} first, then every (buildable cell, tower type) pair. */
     @ValueRangeProvider
     @ProblemFactCollectionProperty
@@ -38,15 +42,19 @@ public class DefensePlan {
     @PlanningScore
     private HardSoftScore score;
 
+    /** Wall-clock time spent precomputing option metrics (not part of solving). */
+    private long precomputeMillis;
+
     public DefensePlan() {
     }
 
     public DefensePlan(String scenarioId, GameMap map, List<TowerType> towerTypes, int budget, int maxTowers,
-                       List<TowerOption> towerOptions, List<TowerPlacement> placements) {
+                       EvaluationWeights weights, List<TowerOption> towerOptions, List<TowerPlacement> placements) {
         this.scenarioId = scenarioId;
         this.map = map;
         this.towerTypes = towerTypes;
         this.limits = new DefenseLimits(budget, maxTowers);
+        this.weights = weights;
         this.towerOptions = towerOptions;
         this.placements = placements;
     }
@@ -67,6 +75,10 @@ public class DefensePlan {
         return limits;
     }
 
+    public EvaluationWeights getWeights() {
+        return weights;
+    }
+
     public int getBudget() {
         return limits.budget();
     }
@@ -83,6 +95,14 @@ public class DefensePlan {
         return placements;
     }
 
+    public long getPrecomputeMillis() {
+        return precomputeMillis;
+    }
+
+    public void setPrecomputeMillis(long precomputeMillis) {
+        this.precomputeMillis = precomputeMillis;
+    }
+
     public HardSoftScore getScore() {
         return score;
     }
@@ -94,6 +114,43 @@ public class DefensePlan {
     /** Sum of prices of all active placements. */
     public int getTotalPrice() {
         return placements.stream().filter(TowerPlacement::isActive).mapToInt(p -> p.getOption().getPrice()).sum();
+    }
+
+    /** S6 raw value: number of distinct route samples covered by at least one active tower. */
+    public int getUniqueRouteCoverage() {
+        return (int) placements.stream().filter(TowerPlacement::isActive)
+                .flatMap(p -> p.getOption().getCoveredSamples().stream()).distinct().count();
+    }
+
+    /**
+     * Raw layout value of criterion {@code c}: sum over built towers, or for S6 the distinct covered path cells;
+     * 0 for a criterion that is not implemented yet ({@link Criterion#isImplemented()}).
+     */
+    public long criterionRaw(Criterion c) {
+        if (!c.isImplemented()) {
+            return 0;
+        }
+        if (c == Criterion.S6_UNIQUE_COVERAGE) {
+            return getUniqueRouteCoverage();
+        }
+        return placements.stream().filter(TowerPlacement::isActive)
+                .mapToLong(p -> p.getOption().rawValue(c)).sum();
+    }
+
+    /**
+     * Soft points of criterion {@code c}, computed per match exactly as the score rule does (one rounding per tower,
+     * or per covered sample for S6); 0 if the criterion's weight is 0. The sum over all criteria equals the soft
+     * score.
+     */
+    public long criterionPoints(Criterion c) {
+        if (weights.weight(c) == 0) {
+            return 0;
+        }
+        if (c == Criterion.S6_UNIQUE_COVERAGE) {
+            return getUniqueRouteCoverage() * weights.points(c, 1);
+        }
+        return placements.stream().filter(TowerPlacement::isActive)
+                .mapToLong(p -> weights.points(c, p.getOption().rawValue(c))).sum();
     }
 
     /** Number of slots with a real tower. */

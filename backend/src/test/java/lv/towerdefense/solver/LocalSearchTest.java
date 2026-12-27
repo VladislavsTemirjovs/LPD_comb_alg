@@ -28,8 +28,11 @@ class LocalSearchTest {
 
     private static final Logger LOG = LoggerFactory.getLogger(LocalSearchTest.class);
 
-    /** Best possible S1 on XS, found by an independent brute-force script (see decisions D7). */
-    private static final long XS_OPTIMUM_S1 = 40;
+    /**
+     * Best possible S1 on XS (v2: 41 derived cells, 4 catalog tower types), found by an independent brute-force
+     * script, e.g. c4-2/archer, c3-3/cannon, c4-3/cannon, c3-5/archer. (v1 fixture: 40.)
+     */
+    private static final long XS_OPTIMUM_S1 = 47;
     /** Score of the construction heuristic alone on XS (see ConstructionHeuristicTest). */
     private static final HardSoftScore XS_CONSTRUCTION_SCORE = HardSoftScore.of(0, 38);
 
@@ -67,6 +70,31 @@ class LocalSearchTest {
         assertThat(solved.getTotalPrice()).isLessThanOrEqualTo(solved.getBudget());
         assertThat(solved.getPlacements().stream().filter(TowerPlacement::isActive).map(TowerPlacement::getCellId))
                 .doesNotHaveDuplicates();
+    }
+
+    @Test
+    void s6OnlyReachesFullRouteCoverage() {
+        // independent brute force: with 4 towers and budget 300 all 23 path cells can be covered (e.g. c0-0/archer,
+        // c4-0/cannon, c0-4/cannon, c5-5/archer) -> S6 optimum = 23
+        DefensePlan problem = DefensePlanFactory.fromScenario(ScenarioLoader.loadFromClasspath("scenarios/xs-8x8.json"),
+                lv.towerdefense.domain.EvaluationWeights.only(lv.towerdefense.domain.Criterion.S6_UNIQUE_COVERAGE));
+        SolverConfig config = stepLimitedConfig(2_000).withEnvironmentMode(EnvironmentMode.FULL_ASSERT);
+        DefensePlan solved = SolverFactory.<DefensePlan>create(config).buildSolver().solve(problem);
+
+        assertThat(solved.getScore()).isEqualTo(HardSoftScore.of(0, 23));
+        assertThat(solved.getUniqueRouteCoverage()).isEqualTo(23);
+    }
+
+    @Test
+    void s7OnlyUsesTheBudgetForSeveralEfficientTowers() {
+        // independent brute force: S7 optimum 3727 = four archers (c4-2, c4-3, c3-5, c4-5);
+        // the best single tower would give only 1000
+        DefensePlan problem = DefensePlanFactory.fromScenario(ScenarioLoader.loadFromClasspath("scenarios/xs-8x8.json"),
+                lv.towerdefense.domain.EvaluationWeights.only(lv.towerdefense.domain.Criterion.S7_COST_EFFICIENCY));
+        DefensePlan solved = SolverFactory.<DefensePlan>create(stepLimitedConfig(2_000)).buildSolver().solve(problem);
+
+        assertThat(solved.getScore()).isEqualTo(HardSoftScore.of(0, 3727));
+        assertThat(solved.getActiveTowerCount()).isEqualTo(4);
     }
 
     @Test
@@ -122,7 +150,7 @@ class LocalSearchTest {
 
         JsonNode node = JsonMapper.builder().build().readTree(json);
         assertThat(node.get("scenarioId").asString()).isEqualTo("xs-8x8");
-        assertThat(node.get("score").asString()).isEqualTo("0hard/40soft");
+        assertThat(node.get("score").asString()).isEqualTo("0hard/47soft");
         assertThat(node.get("feasible").asBoolean()).isTrue();
         assertThat(node.get("totalPrice").asInt()).isLessThanOrEqualTo(node.get("budget").asInt());
         assertThat(node.get("towers")).hasSize((int) solved.getActiveTowerCount());

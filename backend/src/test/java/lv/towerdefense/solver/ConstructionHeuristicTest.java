@@ -44,14 +44,15 @@ class ConstructionHeuristicTest {
     @Test
     void greedyConstructionPicksBestCoverageWithinBudget() {
         // FIRST_FIT, slot by slot, best score wins, ties -> earliest option in value-range order:
-        //   slot-0: best S1 is 13 (c10/cannon and c11/cannon) -> c10/cannon (earlier)
-        //   slot-1: c10 is taken (collision), so c11/cannon (13), spent 200
-        //   slot-2: best remaining cannon has 12 (c07, c17) -> c07/cannon, spent 300
+        //   slot-0: best S1 is 13 (c3-3/cannon and c4-3/cannon) -> c3-3/cannon (earlier, cells are row-major)
+        //   slot-1: c3-3 is taken (collision), so c4-3/cannon (13), spent 200
+        //   slot-2: best remaining option has 12 -> c4-2/cannon (first in order), spent 300
         //   slot-3: every tower would exceed the budget (hard penalty), so EMPTY
+        // (R2: same total 38 as with the v1 fixture, but on derived cells; checked with an independent script)
         DefensePlan solution = solveXs();
 
         assertThat(solution.getPlacements()).map(p -> p.getOption().getId())
-                .containsExactly("c10/cannon", "c11/cannon", "c07/cannon", "EMPTY");
+                .containsExactly("c3-3/cannon", "c4-3/cannon", "c4-2/cannon", "EMPTY");
         assertThat(solution.getScore()).isEqualTo(HardSoftScore.of(0, 38));
         assertThat(solution.getTotalPrice()).isEqualTo(300);
     }
@@ -71,7 +72,7 @@ class ConstructionHeuristicTest {
     @Test
     void constructionPassesFullAssert() {
         // FULL_ASSERT recalculates the score from scratch after every evaluated move and compares it with the
-        // incremental score, so all 43 options per slot (including colliding and over-budget ones) are checked.
+        // incremental score, so all 165 options per slot (including colliding and over-budget ones) are checked.
         SolverConfig config = constructionOnlyConfig().withEnvironmentMode(EnvironmentMode.FULL_ASSERT);
         DefensePlan problem = DefensePlanFactory.fromScenario(ScenarioLoader.loadFromClasspath("scenarios/xs-8x8.json"));
 

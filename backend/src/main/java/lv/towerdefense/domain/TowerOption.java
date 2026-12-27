@@ -2,6 +2,7 @@ package lv.towerdefense.domain;
 
 import ai.timefold.solver.core.api.domain.common.PlanningId;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -18,31 +19,28 @@ public final class TowerOption {
     public static final String EMPTY_ID = "EMPTY";
 
     /** Shared sentinel: no tower. Costs nothing, occupies no cell. Many slots may use it at the same time. */
-    public static final TowerOption EMPTY = new TowerOption(EMPTY_ID, null, null, 0);
+    public static final TowerOption EMPTY = new TowerOption(EMPTY_ID, null, null, OptionMetrics.NONE);
 
     private final String id;
     private final BuildableCell cell;
     private final TowerType type;
-    private final int routeCoverage;
+    private final OptionMetrics metrics;
 
-    private TowerOption(String id, BuildableCell cell, TowerType type, int routeCoverage) {
+    private TowerOption(String id, BuildableCell cell, TowerType type, OptionMetrics metrics) {
         this.id = id;
         this.cell = cell;
         this.type = type;
-        this.routeCoverage = routeCoverage;
+        this.metrics = metrics;
     }
 
     /**
-     * @param routeCoverage S1 value: number of route samples this tower covers (see
-     *                      {@link lv.towerdefense.evaluation.RouteCoverage})
+     * @param metrics precomputed single-tower values (see {@link lv.towerdefense.evaluation.OptionEvaluator})
      */
-    public static TowerOption of(BuildableCell cell, TowerType type, int routeCoverage) {
+    public static TowerOption of(BuildableCell cell, TowerType type, OptionMetrics metrics) {
         Objects.requireNonNull(cell, "cell");
         Objects.requireNonNull(type, "type");
-        if (routeCoverage < 0) {
-            throw new IllegalArgumentException("routeCoverage must be >= 0, was " + routeCoverage);
-        }
-        return new TowerOption(cell.id() + "/" + type.id(), cell, type, routeCoverage);
+        Objects.requireNonNull(metrics, "metrics");
+        return new TowerOption(cell.id() + "/" + type.id(), cell, type, metrics);
     }
 
     /** Stable identifier: {@code "EMPTY"} or {@code "<cellId>/<towerTypeId>"}. */
@@ -70,9 +68,44 @@ public final class TowerOption {
         return isEmpty() ? 0 : type.price();
     }
 
-    /** S1: number of route samples covered by this tower; {@code 0} for {@link #EMPTY}. */
+    public OptionMetrics getMetrics() {
+        return metrics;
+    }
+
+    /** S1: number of unique path cells covered by this tower; {@code 0} for {@link #EMPTY}. */
     public int getRouteCoverage() {
-        return routeCoverage;
+        return metrics.routeCoverage();
+    }
+
+    /** S3: attack angle quality (0..1000 per covered sample); {@code 0} for {@link #EMPTY}. */
+    public int getAngleScore() {
+        return metrics.angleScore();
+    }
+
+    /** S7: cost efficiency relative to the scenario's best option (0..1000); {@code 0} for {@link #EMPTY}. */
+    public int getCostEfficiency() {
+        return metrics.costEfficiency();
+    }
+
+    /**
+     * Raw single-tower value of a per-tower criterion; 0 for {@link #EMPTY}.
+     *
+     * @throws IllegalArgumentException for a criterion without a per-tower value (S6 is a layout value, see
+     *                                  {@link #getCoveredSamples}) or one that is not implemented yet
+     */
+    public int rawValue(Criterion c) {
+        return switch (c) {
+            case S1_COVERAGE -> getRouteCoverage();
+            case S3_ANGLE -> getAngleScore();
+            case S7_COST_EFFICIENCY -> getCostEfficiency();
+            default -> throw new IllegalArgumentException(c + " has no precomputed single-tower value"
+                    + (c.isImplemented() ? "" : " (not implemented yet, step " + c.plannedStep() + ")"));
+        };
+    }
+
+    /** Indices into the map's path cells covered by this tower (S6); empty for {@link #EMPTY}. */
+    public List<Integer> getCoveredSamples() {
+        return metrics.coveredSamples();
     }
 
     @Override
