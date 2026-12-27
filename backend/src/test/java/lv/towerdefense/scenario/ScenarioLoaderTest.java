@@ -44,7 +44,7 @@ class ScenarioLoaderTest {
         assertThat(route.base()).isEqualTo(new Position(7, 6));
         // 64 cells - 23 route cells, no obstacles (decision Q-R1-12: always derived)
         assertThat(s.map().buildableCells()).hasSize(41);
-        assertThat(s.rules().version()).isEqualTo("r1-0.1");
+        assertThat(s.rules().version()).isEqualTo("r1-0.2");
         assertThat(s.routeAssignment()).isEqualTo(RouteAssignment.ROUND_ROBIN);
         assertThat(s.targeting()).containsEntry("magic", TargetPriority.STRONGEST)
                 .containsEntry("archer", TargetPriority.FIRST);

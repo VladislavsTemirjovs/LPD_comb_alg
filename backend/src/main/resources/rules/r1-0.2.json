@@ -1,0 +1,47 @@
+{
+  "version": "r1-0.2",
+  "baseHp": 100,
+  "tickSeconds": 0.05,
+  "towerTypes": [
+    {
+      "id": "archer", "name": "Archer", "price": 50, "range": 2.5,
+      "stats": {"kind": "ARCHER", "damage": 12, "cooldown": 0.6, "projectileSpeed": 8.0}
+    },
+    {
+      "id": "cannon", "name": "Cannon", "price": 100, "range": 3.0,
+      "stats": {"kind": "CANNON", "damage": 30, "cooldown": 1.5, "projectileSpeed": 5.0,
+                "splashRadius": 1.0, "splashMinFraction": 0.4, "splashFalloff": 0.6}
+    },
+    {
+      "id": "magic", "name": "Magic", "price": 90, "range": 2.5,
+      "stats": {"kind": "MAGIC", "damage": 18, "cooldown": 1.0, "chainRadius": 1.5, "chainFactor": 0.5}
+    },
+    {
+      "id": "ice", "name": "Ice", "price": 70, "range": 2.0,
+      "stats": {"kind": "ICE", "damage": 0, "cooldown": 1.0, "slowFraction": 0.4, "slowDuration": 2.0}
+    }
+  ],
+  "enemyTypes": [
+    {"id": "normal", "name": "Normal", "baseHp": 60, "speed": 1.0, "physicalArmor": 0.0, "leakDamage": 1, "firstWave": 1},
+    {"id": "fast", "name": "Fast", "baseHp": 35, "speed": 1.8, "physicalArmor": 0.0, "leakDamage": 1, "firstWave": 5},
+    {"id": "armored", "name": "Armored", "baseHp": 90, "speed": 0.8, "physicalArmor": 0.5, "leakDamage": 2, "firstWave": 12},
+    {"id": "tank", "name": "Tank", "baseHp": 300, "speed": 0.5, "physicalArmor": 0.3, "leakDamage": 5, "firstWave": 20}
+  ],
+  "waves": {
+    "waves": 50,
+    "countBase": 6,
+    "countDivisor": 2,
+    "hpGrowthPerWave": 0.011,
+    "intervalStart": 1.2,
+    "intervalStep": 0.015,
+    "intervalMin": 0.4,
+    "composition": [
+      {"enemyType": "normal", "weight": 4},
+      {"enemyType": "fast", "weight": 2},
+      {"enemyType": "armored", "weight": 2},
+      {"enemyType": "tank", "weight": 1}
+    ],
+    "pauseBetweenWaves": 2.0
+  },
+  "defaultTargeting": {"archer": "FIRST", "cannon": "FIRST", "magic": "STRONGEST", "ice": "FIRST"}
+}

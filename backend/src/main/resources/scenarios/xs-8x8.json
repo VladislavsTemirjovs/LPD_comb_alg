@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "id": "xs-8x8",
-  "name": "XS 8x8 - serpentine route, 4 tower types (rules r1-0.1)",
-  "rules": "r1-0.1",
+  "name": "XS 8x8 - serpentine route, 4 tower types (rules r1-0.2)",
+  "rules": "r1-0.2",
   "budget": 300,
   "maxTowers": 4,
   "map": {

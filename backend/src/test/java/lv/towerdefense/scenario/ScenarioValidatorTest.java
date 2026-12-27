@@ -145,7 +145,8 @@ class ScenarioValidatorTest {
                 .anyMatch(e -> e.contains("physicalArmor must be in [0, 1)"))
                 .anyMatch(e -> e.contains("leakDamage must be >= 1"))
                 .anyMatch(e -> e.contains("no enemy type appears in wave 1"))
-                .anyMatch(e -> e.contains("unknown enemy type 'ghost'"));
+                .anyMatch(e -> e.contains("unknown enemy type 'ghost'"))
+                .anyMatch(e -> e.contains("no enemy type available in wave 1"));
     }
 
     @Test

@@ -34,7 +34,8 @@ import java.util.Set;
  *   <li>targeting keys are tower types of the scenario;</li>
  *   <li>if a rules catalog is attached: baseHp &gt; 0, tick &gt; 0, every tower type has stats, enemy types are
  *       unique with hp/speed &gt; 0, armor in [0, 1), leak &ge; 1, firstWave &ge; 1, some enemy appears in wave 1;
- *       wave parameters are positive and the composition only names known enemy types;</li>
+ *       wave parameters are positive and the composition only names known enemy types, one of them available in
+ *       wave 1;</li>
  *   <li>route assignment SHARES: shares only for existing route ids, each &gt; 0, at least one.</li>
  * </ul>
  */
@@ -364,6 +365,11 @@ public final class ScenarioValidator {
         if (w.composition() == null || w.composition().isEmpty()) {
             errors.add(r + "wave composition is empty");
         } else {
+            boolean firstWaveCovered = w.composition().stream().anyMatch(ew -> ew != null && enemies.stream()
+                    .anyMatch(e -> e != null && e.id() != null && e.id().equals(ew.enemyType()) && e.firstWave() == 1));
+            if (!firstWaveCovered) {
+                errors.add(r + "wave composition has no enemy type available in wave 1");
+            }
             for (WaveRules.EnemyWeight ew : w.composition()) {
                 if (ew == null || !enemyIds.contains(ew.enemyType())) {
                     errors.add(r + "wave composition names unknown enemy type '"
