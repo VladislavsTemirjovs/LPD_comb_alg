@@ -121,12 +121,12 @@ class ScenarioValidatorTest {
         var cannon = new TowerType("c", "C", 100, 3.0,
                 new TowerStats(TowerKind.CANNON, 30, 1.5, 5.0, null, 0.4, 1.5, null, null, null, null));
         var ice = new TowerType("i", "I", 70, 2.0,
-                new TowerStats(TowerKind.ICE, 5, 0, null, null, null, null, null, null, 1.0, 2.0));
+                new TowerStats(TowerKind.ICE, -1, 0, null, null, null, null, null, null, 1.0, 2.0));
         var s = new Scenario("t", "t", new GameMap(4, 3, ROUTE, CELLS), List.of(cannon, ice), 100, 2);
         assertThat(ScenarioValidator.findErrors(s))
                 .anyMatch(e -> e.contains("splashRadius must be > 0"))
                 .anyMatch(e -> e.contains("splashFalloff must be in [0, 1]"))
-                .anyMatch(e -> e.contains("ICE damage must be 0"))
+                .anyMatch(e -> e.contains("ICE damage must be >= 0"))
                 .anyMatch(e -> e.contains("cooldown must be > 0"))
                 .anyMatch(e -> e.contains("slowFraction must be in (0, 1)"));
     }

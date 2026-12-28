@@ -3,6 +3,7 @@ package lv.towerdefense.domain;
 import ai.timefold.solver.core.api.domain.common.PlanningId;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -19,18 +20,27 @@ public final class TowerOption {
     public static final String EMPTY_ID = "EMPTY";
 
     /** Shared sentinel: no tower. Costs nothing, occupies no cell. Many slots may use it at the same time. */
-    public static final TowerOption EMPTY = new TowerOption(EMPTY_ID, null, null, OptionMetrics.NONE);
+    public static final TowerOption EMPTY = new TowerOption(EMPTY_ID, null, null, OptionMetrics.NONE, List.of(), Map.of(),
+            Map.of());
 
     private final String id;
     private final BuildableCell cell;
     private final TowerType type;
     private final OptionMetrics metrics;
+    private final List<RouteSample> coveredRouteSamples;
+    private final Map<Integer, Integer> waveEffectivenessPpm;
+    private final Map<String, Integer> pairSynergyPpm;
 
-    private TowerOption(String id, BuildableCell cell, TowerType type, OptionMetrics metrics) {
+    private TowerOption(String id, BuildableCell cell, TowerType type, OptionMetrics metrics,
+                        List<RouteSample> coveredRouteSamples, Map<Integer, Integer> waveEffectivenessPpm,
+                        Map<String, Integer> pairSynergyPpm) {
+        this.waveEffectivenessPpm = Map.copyOf(waveEffectivenessPpm);
+        this.pairSynergyPpm = Map.copyOf(pairSynergyPpm);
         this.id = id;
         this.cell = cell;
         this.type = type;
         this.metrics = metrics;
+        this.coveredRouteSamples = List.copyOf(coveredRouteSamples);
     }
 
     /**
@@ -40,7 +50,20 @@ public final class TowerOption {
         Objects.requireNonNull(cell, "cell");
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(metrics, "metrics");
-        return new TowerOption(cell.id() + "/" + type.id(), cell, type, metrics);
+        return of(cell, type, metrics, List.of());
+    }
+
+    /**
+     * @param coveredRouteSamples the covered path cells per route (S2): one element per (covered cell, route through
+     *                            it); empty if S2 is not tracked (hand-made test options)
+     */
+    public static TowerOption of(BuildableCell cell, TowerType type, OptionMetrics metrics,
+                                 List<RouteSample> coveredRouteSamples) {
+        Objects.requireNonNull(cell, "cell");
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(metrics, "metrics");
+        Objects.requireNonNull(coveredRouteSamples, "coveredRouteSamples");
+        return new TowerOption(cell.id() + "/" + type.id(), cell, type, metrics, coveredRouteSamples, Map.of(), Map.of());
     }
 
     /** Stable identifier: {@code "EMPTY"} or {@code "<cellId>/<towerTypeId>"}. */
@@ -82,7 +105,7 @@ public final class TowerOption {
         return metrics.angleScore();
     }
 
-    /** S7: cost efficiency relative to the scenario's best option (0..1000); {@code 0} for {@link #EMPTY}. */
+    /** Legacy v1 S7: cost efficiency relative to the scenario's best option (0..1000); {@code 0} for {@link #EMPTY}. */
     public int getCostEfficiency() {
         return metrics.costEfficiency();
     }
@@ -97,7 +120,9 @@ public final class TowerOption {
         return switch (c) {
             case S1_COVERAGE -> getRouteCoverage();
             case S3_ANGLE -> getAngleScore();
-            case S7_COST_EFFICIENCY -> getCostEfficiency();
+            case LEGACY_COST_EFFICIENCY -> getCostEfficiency();
+            case S4_WAVE_25 -> getWaveEffectivenessPpm(25);
+            case S5_WAVE_50 -> getWaveEffectivenessPpm(50);
             default -> throw new IllegalArgumentException(c + " has no precomputed single-tower value"
                     + (c.isImplemented() ? "" : " (not implemented yet, step " + c.plannedStep() + ")"));
         };
@@ -106,6 +131,54 @@ public final class TowerOption {
     /** Indices into the map's path cells covered by this tower (S6); empty for {@link #EMPTY}. */
     public List<Integer> getCoveredSamples() {
         return metrics.coveredSamples();
+    }
+
+    /**
+     * Same option with its independent-wave effectiveness (B3, {@code lv.towerdefense.evaluation.WaveTable}): wave
+     * number → {@code E_w({this})} in ppm. The id stays the same.
+     */
+    public TowerOption withWaveEffectiveness(Map<Integer, Integer> ppmByWave) {
+        if (isEmpty()) {
+            throw new IllegalStateException("EMPTY has no wave effectiveness");
+        }
+        return new TowerOption(id, cell, type, metrics, coveredRouteSamples, ppmByWave, pairSynergyPpm);
+    }
+
+    /** {@code E_w({this})} in ppm for a precomputed wave; 0 if not precomputed (or EMPTY). */
+    public int getWaveEffectivenessPpm(int wave) {
+        return waveEffectivenessPpm.getOrDefault(wave, 0);
+    }
+
+    /** Precomputed waves → effectiveness (ppm); empty for EMPTY and hand-made options. */
+    public Map<Integer, Integer> getWaveEffectiveness() {
+        return waveEffectivenessPpm;
+    }
+
+    /**
+     * Same option with its S8 pair values (B8b, {@code lv.towerdefense.evaluation.PairTable}): partner option id →
+     * {@code s8(this, partner)} in ppm; a partner missing from the map counts as 0 (not a candidate pair). The id
+     * stays the same.
+     */
+    public TowerOption withPairSynergy(Map<String, Integer> s8ByPartner) {
+        if (isEmpty()) {
+            throw new IllegalStateException("EMPTY has no pair synergy");
+        }
+        return new TowerOption(id, cell, type, metrics, coveredRouteSamples, waveEffectivenessPpm, s8ByPartner);
+    }
+
+    /** S8 value of the pair (this, other) in ppm, may be negative; 0 for EMPTY, the same cell or a non-candidate pair. */
+    public int pairSynergyPpm(TowerOption other) {
+        return pairSynergyPpm.getOrDefault(other.id, 0);
+    }
+
+    /** Partner id → S8 pair value (ppm); empty without a pair table. */
+    public Map<String, Integer> getPairSynergy() {
+        return pairSynergyPpm;
+    }
+
+    /** Covered path cells per route (S2): one element per (covered cell, route through it); empty for {@link #EMPTY}. */
+    public List<RouteSample> getCoveredRouteSamples() {
+        return coveredRouteSamples;
     }
 
     @Override

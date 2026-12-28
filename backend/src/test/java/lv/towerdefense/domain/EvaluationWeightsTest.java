@@ -48,9 +48,9 @@ class EvaluationWeightsTest {
         org.assertj.core.api.Assertions.assertThat(b.points(Criterion.S1_COVERAGE, 40)).isEqualTo(200_000);
         org.assertj.core.api.Assertions.assertThat(b.points(Criterion.S3_ANGLE, 10_000)).isEqualTo(750_000);
         // a zero bound contributes nothing instead of dividing by zero
-        var zero = EvaluationWeights.normalized(java.util.Map.of(Criterion.S1_COVERAGE, 1, Criterion.S7_COST_EFFICIENCY, 1))
+        var zero = EvaluationWeights.normalized(java.util.Map.of(Criterion.S1_COVERAGE, 1, Criterion.LEGACY_COST_EFFICIENCY, 1))
                 .withBounds(new ScoreBounds(java.util.Map.of(Criterion.S1_COVERAGE, 50L)));
-        org.assertj.core.api.Assertions.assertThat(zero.points(Criterion.S7_COST_EFFICIENCY, 5)).isZero();
+        org.assertj.core.api.Assertions.assertThat(zero.points(Criterion.LEGACY_COST_EFFICIENCY, 5)).isZero();
     }
 
     @Test
@@ -68,8 +68,10 @@ class EvaluationWeightsTest {
                         .hasMessageContaining("not implemented").hasMessageContaining(c.plannedStep());
             }
         }
-        assertThat(Criterion.S2_WEAKEST_ROUTE.plannedStep()).isEqualTo("B1");
-        assertThat(Criterion.S8_SYNERGY.isImplemented()).isFalse();
+        assertThat(Criterion.S2_WEAKEST_ROUTE.isImplemented()).isTrue();   // B1
+        assertThat(Criterion.S4_WAVE_25.isImplemented()).isTrue();   // B3
+        assertThat(Criterion.S8_SYNERGY.isImplemented()).isTrue();   // B8b
+        assertThat(Criterion.S8_SYNERGY.plannedStep()).isNull();
     }
 
     @Test
@@ -77,8 +79,26 @@ class EvaluationWeightsTest {
         var w = EvaluationWeights.preset("EQUAL_IMPLEMENTED");
         assertThat(w.mode()).isEqualTo(EvaluationWeights.Mode.NORMALIZED);
         assertThat(w.asMap()).containsEntry(Criterion.S1_COVERAGE, 1).containsEntry(Criterion.S3_ANGLE, 1)
-                .containsEntry(Criterion.S6_UNIQUE_COVERAGE, 1).containsEntry(Criterion.S7_COST_EFFICIENCY, 1)
-                .containsEntry(Criterion.S2_WEAKEST_ROUTE, 0).containsEntry(Criterion.S4_WAVE_25, 0)
-                .containsEntry(Criterion.S5_WAVE_50, 0).containsEntry(Criterion.S8_SYNERGY, 0);
+                .containsEntry(Criterion.S6_UNIQUE_COVERAGE, 1).containsEntry(Criterion.S7_SAVINGS, 1)
+                .containsEntry(Criterion.LEGACY_COST_EFFICIENCY, 0)
+                .containsEntry(Criterion.S2_WEAKEST_ROUTE, 1).containsEntry(Criterion.S4_WAVE_25, 1)
+                .containsEntry(Criterion.S5_WAVE_50, 1).containsEntry(Criterion.S8_SYNERGY, 1);
+        // frozen S1–S7 profile (EQUAL_IMPLEMENTED as of B5)
+        var s17 = EvaluationWeights.preset("EQUAL_S1_S7");
+        assertThat(s17.totalWeight()).isEqualTo(7);
+        assertThat(s17.asMap()).containsEntry(Criterion.S8_SYNERGY, 0).containsEntry(Criterion.LEGACY_COST_EFFICIENCY, 0)
+                .containsEntry(Criterion.S7_SAVINGS, 1).containsEntry(Criterion.S2_WEAKEST_ROUTE, 1);
+    }
+
+    @Test
+    void equalR2PresetIsFrozenAtTheFourCriteriaOfR2() {
+        var w = EvaluationWeights.preset("EQUAL_R2");
+        assertThat(w.mode()).isEqualTo(EvaluationWeights.Mode.NORMALIZED);
+        assertThat(w.asMap()).containsEntry(Criterion.S1_COVERAGE, 1).containsEntry(Criterion.S3_ANGLE, 1)
+                .containsEntry(Criterion.S6_UNIQUE_COVERAGE, 1).containsEntry(Criterion.LEGACY_COST_EFFICIENCY, 1)
+                .containsEntry(Criterion.S2_WEAKEST_ROUTE, 0).containsEntry(Criterion.S7_SAVINGS, 0);
+        assertThat(w.totalWeight()).isEqualTo(4);
+        assertThat(Criterion.LEGACY_COST_EFFICIENCY.isLegacy()).isTrue();
+        assertThat(Criterion.S7_SAVINGS.isLegacy()).isFalse();
     }
 }

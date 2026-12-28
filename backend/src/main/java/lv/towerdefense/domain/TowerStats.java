@@ -4,7 +4,7 @@ package lv.towerdefense.domain;
  * Battle parameters of a tower type (rules catalog, {@code docs/R1_RULES_PROPOSAL.md}). Fields that do not apply to
  * the kind are {@code null}. Used by the battle simulator (SIM steps), never by the score rules.
  *
- * @param damage            damage per attack (0 for ICE)
+ * @param damage            damage per attack; ICE: optional instant physical damage, &gt;= 0 (SIM3c, 0 in r1-0.2)
  * @param cooldown          seconds between attacks
  * @param projectileSpeed   cells per second (ARCHER, CANNON)
  * @param splashRadius      cells (CANNON)

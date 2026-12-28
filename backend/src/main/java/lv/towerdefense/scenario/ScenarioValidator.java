@@ -263,8 +263,9 @@ public final class ScenarioValidator {
                 fraction(t, "chainFactor", s.chainFactor(), errors);
             }
             case ICE -> {
-                if (s.damage() != 0) {
-                    errors.add(t + "ICE damage must be 0 (decision Q-R1-10), was " + s.damage());
+                // SIM3c-1 (2026-12-28, replaces Q-R1-7 "Ice only slows"): optional small physical damage, >= 0
+                if (!(s.damage() >= 0) || Double.isInfinite(s.damage())) {
+                    errors.add(t + "ICE damage must be >= 0, was " + s.damage());
                 }
                 if (s.slowFraction() == null || !(s.slowFraction() > 0 && s.slowFraction() < 1)) {
                     errors.add(t + "slowFraction must be in (0, 1), was " + s.slowFraction());

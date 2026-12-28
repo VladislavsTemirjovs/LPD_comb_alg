@@ -33,6 +33,9 @@
         - double ChangeMove (cartesian product of two ChangeMoves): two slots change in one move. Needed to
           escape budget-bound local optima, e.g. "downgrade a cannon to an arrow AND build an arrow in an empty
           slot": each half alone is either worse or over budget, together they improve the score.
+        - SynergyMove (B8b, decision B8-4): builds both towers of one of the K = topPairs best positive S8 pairs
+          in one step (see SynergyMoveFactory). It has no candidates unless S8 has a weight, and then it is
+          simply absent from the union.
       SwapMove is left out on purpose: slots are interchangeable, so swapping the options of two slots
       gives the same layout in game terms.
     -->
@@ -43,6 +46,12 @@
                 <changeMoveSelector/>
                 <changeMoveSelector/>
             </cartesianProductMoveSelector>
+            <moveIteratorFactory>
+                <moveIteratorFactoryClass>lv.towerdefense.solver.SynergyMoveFactory</moveIteratorFactoryClass>
+                <moveIteratorFactoryCustomProperties>
+                    <property name="topPairs" value="100"/>
+                </moveIteratorFactoryCustomProperties>
+            </moveIteratorFactory>
         </unionMoveSelector>
         <acceptor>
             <lateAcceptanceSize>400</lateAcceptanceSize>

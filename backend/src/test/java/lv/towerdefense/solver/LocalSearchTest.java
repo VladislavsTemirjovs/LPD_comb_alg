@@ -90,7 +90,7 @@ class LocalSearchTest {
         // independent brute force: S7 optimum 3727 = four archers (c4-2, c4-3, c3-5, c4-5);
         // the best single tower would give only 1000
         DefensePlan problem = DefensePlanFactory.fromScenario(ScenarioLoader.loadFromClasspath("scenarios/xs-8x8.json"),
-                lv.towerdefense.domain.EvaluationWeights.only(lv.towerdefense.domain.Criterion.S7_COST_EFFICIENCY));
+                lv.towerdefense.domain.EvaluationWeights.only(lv.towerdefense.domain.Criterion.LEGACY_COST_EFFICIENCY));
         DefensePlan solved = SolverFactory.<DefensePlan>create(stepLimitedConfig(2_000)).buildSolver().solve(problem);
 
         assertThat(solved.getScore()).isEqualTo(HardSoftScore.of(0, 3727));

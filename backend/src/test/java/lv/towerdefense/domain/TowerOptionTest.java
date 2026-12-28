@@ -33,7 +33,7 @@ class TowerOptionTest {
         assertThat(option.getCostEfficiency()).isEqualTo(300);
         assertThat(option.rawValue(Criterion.S1_COVERAGE)).isEqualTo(5);
         assertThat(option.rawValue(Criterion.S3_ANGLE)).isEqualTo(777);
-        assertThat(option.rawValue(Criterion.S7_COST_EFFICIENCY)).isEqualTo(300);
+        assertThat(option.rawValue(Criterion.LEGACY_COST_EFFICIENCY)).isEqualTo(300);
         assertThat(option).isEqualTo(TowerOption.of(CELL, ARROW, new OptionMetrics(5, 777, FIVE)));
     }
 
@@ -54,10 +54,16 @@ class TowerOptionTest {
     }
 
     @Test
-    void criteriaThatAreNotImplementedHaveNoOptionValue() {
+    void layoutCriteriaHaveNoOptionValue() {
         TowerOption option = TowerOption.of(CELL, ARROW, new OptionMetrics(5, 777, FIVE));
-        assertThatThrownBy(() -> option.rawValue(Criterion.S4_WAVE_25))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("B3");
+        // S8 (B8b) is a pair value, not a single-tower value
+        assertThatThrownBy(() -> option.rawValue(Criterion.S8_SYNERGY))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("single-tower");
+        assertThat(option.pairSynergyPpm(TowerOption.EMPTY)).isZero();
+        // S4/S5 (B3): a hand-made option without a wave table has value 0; with one, the stored ppm
+        assertThat(option.rawValue(Criterion.S4_WAVE_25)).isZero();
+        assertThat(option.withWaveEffectiveness(java.util.Map.of(25, 300_000, 50, 100_000)).rawValue(Criterion.S5_WAVE_50))
+                .isEqualTo(100_000);
         assertThatThrownBy(() -> option.rawValue(Criterion.S6_UNIQUE_COVERAGE))
                 .isInstanceOf(IllegalArgumentException.class);
     }

@@ -187,6 +187,41 @@ class CombatTest {
         assertThat(two.waves().getFirst().endTick()).isGreaterThanOrEqualTo(slowed);
     }
 
+    /** The rules' Ice with instant damage {@code d} (SIM3c); everything else as in r1-0.1. */
+    private static TowerType iceWithDamage(double d) {
+        var s = ICE.stats();
+        return new TowerType("ice", "Ice", ICE.price(), ICE.range(), new lv.towerdefense.domain.TowerStats(
+                s.kind(), d, s.cooldown(), s.projectileSpeed(), s.splashRadius(), s.splashMinFraction(),
+                s.splashFalloff(), s.chainRadius(), s.chainFactor(), s.slowFraction(), s.slowDuration()));
+    }
+
+    @Test
+    void iceDamageIsInstantPhysicalAndKeepsTheSlow() {
+        // SIM3c: Ice with damage 4 still slows exactly like before, and each attack also deals 4 x (1 - armor)
+        TowerType ice4 = iceWithDamage(4);
+        var plain = new BattleSimulator(line(1000, 1, 0, 1, 1, Map.of()), List.of(tower(5, 1, ICE)))
+                .runIndependentWave(1, true);
+        var dmg = new BattleSimulator(line(1000, 1, 0, 1, 1, Map.of()), List.of(tower(5, 1, ice4)))
+                .runIndependentWave(1, true);
+        assertThat(events(dmg, SimEvent.Type.SLOW)).hasSameSizeAs(events(plain, SimEvent.Type.SLOW));
+        assertThat(dmg.waves().getFirst().endTick()).isEqualTo(plain.waves().getFirst().endTick());
+        assertThat(events(dmg, SimEvent.Type.HIT)).hasSameSizeAs(events(dmg, SimEvent.Type.SLOW))
+                .allMatch(e -> e.value() == 4.0);
+        assertThat(dmg.usefulDamageDealt()).isEqualTo(4.0 * events(dmg, SimEvent.Type.SLOW).size());
+        // physical: 50 % armour halves it (unlike Magic)
+        var armored = new BattleSimulator(line(1000, 1, 0.5, 1, 1, Map.of()), List.of(tower(5, 1, ice4)))
+                .runIndependentWave(1, true);
+        assertThat(events(armored, SimEvent.Type.HIT)).isNotEmpty().allMatch(e -> e.value() == 2.0);
+        // it can kill: a 6 hp enemy dies on the second hit, leak prevented, kill credited to the Ice tower
+        var kill = new BattleSimulator(line(6, 1, 0, 1, 1, Map.of()), List.of(tower(5, 1, ice4)))
+                .runIndependentWave(1, false);
+        assertThat(kill.enemiesKilled()).isEqualTo(1);
+        assertThat(kill.usefulDamageDealt()).isEqualTo(6.0);
+        assertThat(kill.towers().getFirst().kills()).isEqualTo(1);
+        // damage 0 (r1-0.1 / r1-0.2) produces no HIT event at all
+        assertThat(events(plain, SimEvent.Type.HIT)).isEmpty();
+    }
+
     @Test
     void targetPriorityChoosesFirstLastStrongestWeakest() {
         RoutePath path = new RoutePath(new Route("r", straight(11)));

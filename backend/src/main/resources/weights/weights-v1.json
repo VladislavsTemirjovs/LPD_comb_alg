@@ -1,0 +1,14 @@
+{
+  "schema": "td-weights/1",
+  "version": "w1",
+  "status": "PROPOSED — equal weights inside each ablation profile (decision 26); experimental weights are calibrated in D3 (decision 13) and published as a new version, never by editing this file",
+  "normalization": "N1",
+  "profiles": {
+    "PROFILE_S1_S3": {"S1_COVERAGE": 1, "S2_WEAKEST_ROUTE": 1, "S3_ANGLE": 1},
+    "PROFILE_S1_S5": {"S1_COVERAGE": 1, "S2_WEAKEST_ROUTE": 1, "S3_ANGLE": 1, "S4_WAVE_25": 1, "S5_WAVE_50": 1},
+    "PROFILE_S1_S7": {"S1_COVERAGE": 1, "S2_WEAKEST_ROUTE": 1, "S3_ANGLE": 1, "S4_WAVE_25": 1, "S5_WAVE_50": 1,
+                      "S6_UNIQUE_COVERAGE": 1, "S7_SAVINGS": 1},
+    "PROFILE_S1_S8": {"S1_COVERAGE": 1, "S2_WEAKEST_ROUTE": 1, "S3_ANGLE": 1, "S4_WAVE_25": 1, "S5_WAVE_50": 1,
+                      "S6_UNIQUE_COVERAGE": 1, "S7_SAVINGS": 1, "S8_SYNERGY": 1}
+  }
+}

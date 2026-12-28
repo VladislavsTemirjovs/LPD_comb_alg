@@ -422,6 +422,8 @@ public final class BattleSimulator {
                 case ICE -> {
                     t.hits++;
                     applySlow(t, target, s.slowFraction(), (int) Math.round(s.slowDuration() / dt));
+                    // SIM3c: optional instant physical damage after the slow (0 in r1-0.1 / r1-0.2: no HIT event)
+                    damage(t, target, Combat.afterArmor(s.damage(), target.type.physicalArmor()));
                 }
             }
         }

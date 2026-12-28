@@ -37,7 +37,7 @@ class DefenseConstraintProviderTest {
     private static final EvaluationWeights S1_ONLY = EvaluationWeights.only(Criterion.S1_COVERAGE);
     private static final EvaluationWeights S3_ONLY = EvaluationWeights.only(Criterion.S3_ANGLE);
     private static final EvaluationWeights S6_ONLY = EvaluationWeights.only(Criterion.S6_UNIQUE_COVERAGE);
-    private static final EvaluationWeights S7_ONLY = EvaluationWeights.only(Criterion.S7_COST_EFFICIENCY);
+    private static final EvaluationWeights S7_ONLY = EvaluationWeights.only(Criterion.LEGACY_COST_EFFICIENCY);
 
     // 3x3 map, vertical route through the middle column; C1..C4 are the four corners.
     // From any corner: arrow (r=2) covers 2 route cells (d=1, sqrt2), cannon (r=3) covers all 3 (also sqrt5).

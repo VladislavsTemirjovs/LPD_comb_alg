@@ -87,4 +87,34 @@ class AngleScoreTest {
         assertThat(s3.get("c4-2/cannon")).isEqualTo(5712);
         assertThat(s3.get("EMPTY")).isZero();
     }
+
+    @Test
+    void aRouteThatRevisitsACellAveragesOverItsVisits() {
+        // the route passes (1,0) eastwards, turns via (1,1)... and comes back to (1,0) westwards
+        var r = new lv.towerdefense.domain.Route("loop", List.of(new Position(0, 0), new Position(1, 0),
+                new Position(2, 0), new Position(2, 1), new Position(1, 1), new Position(1, 0), new Position(0, 0)));
+        var map = new lv.towerdefense.domain.GameMap(4, 4, List.of(), List.of(r), List.of());
+        PathSamples samples = PathSamples.of(map);
+        int i = samples.cells().indexOf(new Position(1, 0));
+        assertThat(samples.occurrences(i)).hasSize(2);
+        Position tower = new Position(1, -1);   // north of (1,0): both visits pass sideways
+        double v = AngleScore.cellValue(tower, samples.occurrences(i));
+        assertThat(v).isCloseTo((AngleScore.sampleValue(tower, r.cells(), 1) + AngleScore.sampleValue(tower, r.cells(), 5)) / 2,
+                within(1e-12));
+        assertThat(v).isBetween(0.0, 1.0);
+    }
+
+    @Test
+    void everyOptionIsBoundedByItsCoverageAndDeterministic() {
+        for (String res : List.of("/scenarios/test-two-routes.json", "/scenarios/xs-8x8-r1-0.1.json")) {
+            var scenario = ScenarioLoader.load(getClass().getResourceAsStream(res));
+            DefensePlan a = DefensePlanFactory.fromScenario(scenario);
+            DefensePlan b = DefensePlanFactory.fromScenario(scenario);
+            for (int k = 0; k < a.getTowerOptions().size(); k++) {
+                TowerOption o = a.getTowerOptions().get(k);
+                assertThat(o.getAngleScore()).as(o.getId()).isBetween(0, AngleScore.SCALE * o.getRouteCoverage());
+                assertThat(b.getTowerOptions().get(k).getAngleScore()).as(o.getId()).isEqualTo(o.getAngleScore());
+            }
+        }
+    }
 }
