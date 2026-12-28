@@ -36,7 +36,7 @@ public final class PairTableCache {
                              boolean full, Path dir) {
         long start = System.nanoTime();
         String sig = PairTable.signature(waves.signature(), full, PairTable.gapCells(scenario),
-                PairTable.equalBeta(waves.waves().size()));
+                PairTable.equalBeta(waves.waves().size()), scenario.budget());
         PairTable t = RAM.get(sig);
         if (t != null) {
             return result(t, WaveTableCache.Source.RAM, start, null);

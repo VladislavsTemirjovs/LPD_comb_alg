@@ -111,6 +111,16 @@ class PairTableTest {
     }
 
     @Test
+    void signatureDependsOnTheBudgetBecauseItSelectsTheCandidates() {
+        // C3: a budget override must not reuse a pair table computed for another budget
+        List<Double> beta = PairTable.equalBeta(4);
+        String b300 = PairTable.signature(waves.signature(), false, 4, beta, 300);
+        assertThat(PairTable.signature(waves.signature(), false, 4, beta, 300)).isEqualTo(b300);
+        assertThat(PairTable.signature(waves.signature(), false, 4, beta, 150)).isNotEqualTo(b300);
+        assertThat(table(false).signature()).isEqualTo(b300);   // XS budget 300, gap 4
+    }
+
+    @Test
     void controlledPositiveAndNegativePairs() {
         PairTable full = table(true);
         // two cannons next to each other at the first bend: redundant splash, strongly negative in wave 10

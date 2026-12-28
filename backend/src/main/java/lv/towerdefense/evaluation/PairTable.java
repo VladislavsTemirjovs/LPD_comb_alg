@@ -78,9 +78,13 @@ public record PairTable(String schema, String signature, String waveSignature, b
         return (int) Math.ceil(slow * speed - 1e-9);
     }
 
-    public static String signature(String waveSignature, boolean full, int gapCells, List<Double> beta) {
+    /**
+     * The budget is part of the key because it selects the candidates (a pair must fit in the budget); the wave
+     * signature does not contain it (single-tower values do not depend on the budget).
+     */
+    public static String signature(String waveSignature, boolean full, int gapCells, List<Double> beta, int budget) {
         String key = SCHEMA + "|" + waveSignature + "|" + (full ? "full" : "overlap+sequential") + "|" + gapCells + "|"
-                + beta;
+                + beta + "|budget=" + budget;
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(key.getBytes(StandardCharsets.UTF_8)));
@@ -182,7 +186,7 @@ public record PairTable(String schema, String signature, String waveSignature, b
             out[k] = new Pair(x.getId(), y.getId(), t[2], List.copyOf(ppm), roundPpm(s8));
         });
         long millis = Math.max(1, (System.nanoTime() - start) / 1_000_000);
-        return new PairTable(SCHEMA, signature(waveTable.signature(), full, gap, beta), waveTable.signature(), full, gap,
+        return new PairTable(SCHEMA, signature(waveTable.signature(), full, gap, beta, scenario.budget()), waveTable.signature(), full, gap,
                 waves, beta, eff.a(), millis, todo.size() * waves.size(), all, List.of(out));
     }
 

@@ -1,0 +1,123 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { LayoutEvaluation, Scenario, SimulationResponse, SolutionReport } from '../api'
+import { CRITERION_LABELS, num, pct, ppmPct } from '../labels'
+import MapView from './MapView.vue'
+import ScoreBreakdown from './ScoreBreakdown.vue'
+
+const props = withDefaults(defineProps<{
+  report: SolutionReport | null
+  simulation: SimulationResponse | null
+  simulating: boolean
+  scenario?: Scenario | null
+  analysis?: LayoutEvaluation | null
+  title?: string
+}>(), { scenario: null, analysis: null, title: 'Rezultāts' })
+
+/** Tooltip lines per tower on the map: the precomputed per-tower criterion values. */
+const details = computed(() => Object.fromEntries((props.report?.towers ?? []).map((t) => [t.optionId, [
+  `cena ${t.price}, ${t.slotId}`,
+  `S1 pārklātās ceļa šūnas ${t.routeCoverage}`,
+  `E25 ${ppmPct(t.wave25)}, E50 ${ppmPct(t.wave50)}`,
+]])))
+const emit = defineEmits<{ simulate: [] }>()
+</script>
+
+<template>
+  <section class="panel result">
+    <h2>{{ title }}</h2>
+    <p v-if="!report" class="hint">Labākais risinājums parādīsies šeit, tiklīdz solveris to atradīs.</p>
+    <template v-else>
+      <div class="summary" data-test="summary">
+        <div><span>Score</span><strong>{{ report.score }}</strong></div>
+        <div><span>Derīgs</span><strong :class="report.feasible ? 'ok' : 'bad'">{{ report.feasible ? 'jā' : 'nē' }}</strong></div>
+        <div><span>Cena</span><strong>{{ report.totalPrice }} / {{ report.budget }}</strong></div>
+        <div><span>Torņi</span><strong>{{ report.towerCount }} / {{ report.maxTowers }}</strong></div>
+        <div><span>Svari</span><strong>{{ report.weightPreset ?? report.weightMode }}</strong></div>
+      </div>
+
+      <template v-if="scenario && scenario.id === report.scenarioId">
+        <h3>Karte</h3>
+        <MapView :scenario="scenario" :towers="report.towers" :details="details" />
+      </template>
+
+      <h3>Score sadalījums</h3>
+      <ScoreBreakdown :criteria="report.criteria" :soft-score="report.softScore"
+                      :constraints="analysis?.constraints ?? null" />
+
+      <h3>Kritēriji (tabula)</h3>
+      <table data-test="criteria">
+        <thead>
+          <tr><th>Kritērijs</th><th>Svars</th><th>Vērtība S<sub>c</sub></th><th>Robeža U<sub>c</sub></th>
+            <th>S<sub>c</sub>/U<sub>c</sub></th><th>Punkti</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="c in report.criteria" :key="c.criterion">
+            <td>{{ CRITERION_LABELS[c.criterion] ?? c.criterion }}</td>
+            <td class="n">{{ c.weight }}</td>
+            <td class="n">{{ num(c.raw) }}</td>
+            <td class="n">{{ num(c.bound) }}</td>
+            <td class="n">{{ pct(c.normalized) }}</td>
+            <td class="n">{{ num(c.points) }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr><td colspan="5">Soft score (punktu summa)</td><td class="n">{{ num(report.softScore) }}</td></tr>
+        </tfoot>
+      </table>
+
+      <h3>Torņi</h3>
+      <table data-test="towers">
+        <thead>
+          <tr><th>Slots</th><th>Šūna</th><th>Tips</th><th>Cena</th><th>Rādiuss</th><th>S1 pārkl.</th>
+            <th>E25</th><th>E50</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="t in report.towers" :key="t.slotId">
+            <td>{{ t.slotId }}</td><td>{{ t.cellId }} ({{ t.x }}, {{ t.y }})</td><td>{{ t.towerType }}</td>
+            <td class="n">{{ t.price }}</td><td class="n">{{ t.range }}</td><td class="n">{{ t.routeCoverage }}</td>
+            <td class="n">{{ ppmPct(t.wave25) }}</td><td class="n">{{ ppmPct(t.wave50) }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Maršruti</h3>
+      <ul class="routes">
+        <li v-for="r in report.routes" :key="r.routeId">
+          {{ r.routeId }}: {{ r.covered }} / {{ r.size }} šūnas ({{ ppmPct(r.sharePpm) }})
+        </li>
+      </ul>
+
+      <template v-if="report.pairs.length">
+        <h3>Pāru sinerģija (S8)</h3>
+        <ul class="pairs">
+          <li v-for="p in report.pairs" :key="p.a + p.b" :class="p.s8Ppm >= 0 ? 'ok' : 'bad'">
+            {{ p.a }} + {{ p.b }}: {{ p.s8Ppm >= 0 ? '+' : '' }}{{ ppmPct(p.s8Ppm) }}
+          </li>
+        </ul>
+      </template>
+
+      <h3>Kauja (neatkarīga simulācija, viļņi 1–50)</h3>
+      <button type="button" :disabled="simulating || !report.feasible" data-test="simulate" @click="emit('simulate')">
+        {{ simulating ? 'Simulē…' : 'Simulēt kauju' }}
+      </button>
+      <div v-if="simulation" class="battle" data-test="battle">
+        <p>
+          <strong>{{ simulation.result.wavesCompleted }} / 50</strong> viļņi nosargāti,
+          bāzes HP {{ simulation.result.baseHpRemaining }} / {{ simulation.result.baseHp }},
+          nogalināti {{ simulation.result.enemiesKilled }} / {{ simulation.result.enemiesSpawned }},
+          izlaisti {{ simulation.result.enemiesLeaked }}.
+        </p>
+        <table>
+          <thead><tr><th>Reprezentatīvais vilnis</th><th>Novērsts</th><th>Lietderīgais dmg</th><th>E</th></tr></thead>
+          <tbody>
+            <tr v-for="w in simulation.representativeWaves" :key="w.wave">
+              <td>{{ w.wave }}</td><td class="n">{{ pct(w.preventedFraction) }}</td>
+              <td class="n">{{ pct(w.usefulFraction) }}</td><td class="n">{{ pct(w.effectiveness) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
+  </section>
+</template>
