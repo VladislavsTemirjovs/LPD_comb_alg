@@ -1,0 +1,5 @@
+# D6c validation candidates (from calibration.json)
+S1=14,S2=7,S3=16,S4=22,S5=21,S6=0,S7=0,S8=20
+S1=0,S2=6,S3=31,S4=21,S5=21,S6=0,S7=0,S8=21
+S1=10,S2=11,S3=10,S4=9,S5=9,S6=10,S7=31,S8=10
+S1=11,S2=14,S3=11,S4=12,S5=12,S6=9,S7=22,S8=9

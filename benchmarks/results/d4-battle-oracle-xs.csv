@@ -1,0 +1,6 @@
+instance,restarts,seed,evaluations,ms,waves,baseHp,towers,price,budget,layout
+d1-xs-s1,8,42,47762,194320,32,0,3,300,300,c1-6/cannon c2-2/cannon c2-4/cannon
+d1-xs-s2,8,42,60563,330092,33,0,4,280,300,c6-3/archer c6-4/archer c6-5/magic c7-5/magic
+d1-xs-s3,8,42,37927,104280,33,0,4,300,300,c4-3/cannon c4-5/archer c5-3/cannon c5-4/archer
+d1-xs-s4,8,42,53551,110493,31,0,4,300,300,c2-5/archer c2-7/cannon c3-5/cannon c5-6/archer
+d1-xs-s5,8,42,57772,121908,34,0,4,300,300,c3-5/cannon c4-6/cannon c5-2/archer c5-3/archer

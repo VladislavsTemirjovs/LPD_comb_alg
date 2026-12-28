@@ -1,0 +1,17 @@
+# Local run of the published image or a local build.
+#   1. cp .env.example .env and set TIMEFOLD_LICENSE_PATH to the license file on this machine
+#   2. docker compose up --build      → http://localhost:8081 (TD_PORT=8082 to use another port)
+# The license file is mounted read-only at run time; it is never copied into the image.
+services:
+  app:
+    build: .
+    image: tower-defense-optimizer:local
+    ports:
+      - "${TD_PORT:-8081}:8080"   # host port: TD_PORT in .env or the shell
+    environment:
+      TIMEFOLD_LICENSE_PATH: /run/secrets/timefold-license.pem
+    volumes:
+      - "${TIMEFOLD_LICENSE_PATH:?set TIMEFOLD_LICENSE_PATH in .env}:/run/secrets/timefold-license.pem:ro"
+      - td-cache:/data/cache
+volumes:
+  td-cache:

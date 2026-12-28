@@ -1,0 +1,16 @@
+# never send secrets or local data into the build context
+.env
+.env.*
+!.env.example
+*.pem
+**/timefold-license*
+.git
+docs/
+local/
+benchmarks/
+datasets/
+CLAUDE.md
+**/node_modules
+**/dist
+**/target
+**/__pycache__

@@ -1,0 +1,69 @@
+{
+  "schemaVersion" : 2,
+  "id" : "d1-xs-s2",
+  "name" : "XS 8x8, 1 route(s), seed 2 (train)",
+  "rules" : "r1-0.2",
+  "budget" : 300,
+  "maxTowers" : 4,
+  "allowedTowerTypes" : null,
+  "targeting" : null,
+  "map" : {
+    "width" : 8,
+    "height" : 8,
+    "obstacles" : [ ],
+    "routes" : [ {
+      "id" : "r1",
+      "cells" : [ {
+        "x" : 3,
+        "y" : 7
+      }, {
+        "x" : 2,
+        "y" : 7
+      }, {
+        "x" : 1,
+        "y" : 7
+      }, {
+        "x" : 1,
+        "y" : 6
+      }, {
+        "x" : 1,
+        "y" : 5
+      }, {
+        "x" : 2,
+        "y" : 5
+      }, {
+        "x" : 3,
+        "y" : 5
+      }, {
+        "x" : 4,
+        "y" : 5
+      }, {
+        "x" : 5,
+        "y" : 5
+      }, {
+        "x" : 5,
+        "y" : 4
+      }, {
+        "x" : 5,
+        "y" : 3
+      }, {
+        "x" : 5,
+        "y" : 2
+      }, {
+        "x" : 6,
+        "y" : 2
+      }, {
+        "x" : 7,
+        "y" : 2
+      }, {
+        "x" : 7,
+        "y" : 3
+      }, {
+        "x" : 7,
+        "y" : 4
+      } ]
+    } ],
+    "buildableCells" : null
+  },
+  "routeAssignment" : null
+}

@@ -1,0 +1,26 @@
+instance,weights,options,layouts,optimalLayouts,bestSoft,ms,towers,price,budget,waves,baseHp,layout
+d1-xs-s1,PROFILE_S1_S3,196,24928261,1,974126,1974,4,300,300,28,0,c5-2/archer c4-3/cannon c5-3/cannon c1-5/archer
+d1-xs-s2,PROFILE_S1_S3,192,22918145,1,961968,3131,4,300,300,29,0,c6-3/cannon c3-4/cannon c6-4/archer c3-6/archer
+d1-xs-s3,PROFILE_S1_S3,196,24928261,1,950269,2948,4,300,300,31,0,c4-1/archer c5-4/cannon c4-5/archer c5-5/cannon
+d1-xs-s4,PROFILE_S1_S3,208,31757025,1,936440,4138,4,300,300,26,0,c2-4/cannon c5-4/archer c2-5/archer c5-6/cannon
+d1-xs-s5,PROFILE_S1_S3,208,31757025,1,995468,2976,4,300,300,30,0,c2-2/cannon c5-2/cannon c2-3/archer c5-3/archer
+instance,weights,options,layouts,optimalLayouts,bestSoft,ms,towers,price,budget,waves,baseHp,layout
+d1-xs-s1,PROFILE_S1_S5,196,24928261,1,863633,2030,4,300,300,29,0,c4-2/archer c5-2/archer c2-4/cannon c2-5/cannon
+d1-xs-s2,PROFILE_S1_S5,192,22918145,1,885479,3178,4,300,300,31,0,c6-3/archer c3-4/cannon c6-4/archer c3-6/cannon
+d1-xs-s3,PROFILE_S1_S5,196,24928261,1,881863,2837,4,300,300,30,0,c4-2/cannon c4-4/archer c5-4/cannon c4-5/archer
+d1-xs-s4,PROFILE_S1_S5,208,31757025,1,835752,3998,4,300,300,30,0,c2-4/cannon c5-4/archer c2-5/archer c3-5/cannon
+d1-xs-s5,PROFILE_S1_S5,208,31757025,1,873304,2776,4,300,300,31,0,c2-2/cannon c2-3/archer c5-3/archer c3-5/cannon
+instance,weights,options,layouts,optimalLayouts,bestSoft,ms,towers,price,budget,waves,baseHp,layout
+d1-xs-s1,PROFILE_S1_S7,196,24928261,1,759740,2194,4,300,300,29,0,c4-2/archer c5-2/archer c2-4/cannon c2-5/cannon
+d1-xs-s2,PROFILE_S1_S7,192,22918145,1,775350,3507,4,300,300,31,0,c6-3/archer c3-4/cannon c6-4/archer c3-6/cannon
+d1-xs-s3,PROFILE_S1_S7,196,24928261,1,772763,3287,4,300,300,30,0,c4-2/cannon c4-4/archer c5-4/cannon c4-5/archer
+d1-xs-s4,PROFILE_S1_S7,208,31757025,1,739826,4608,4,300,300,30,0,c2-4/cannon c5-4/archer c2-5/archer c3-5/cannon
+d1-xs-s5,PROFILE_S1_S7,208,31757025,1,766651,3316,4,300,300,31,0,c2-2/cannon c2-3/archer c5-3/archer c3-5/cannon
+instance,weights,options,layouts,optimalLayouts,bestSoft,ms,towers,price,budget,waves,baseHp,layout
+d1-xs-s1,PROFILE_S1_S8,196,24928261,1,701219,2399,4,300,300,28,0,c5-2/archer c4-3/cannon c5-3/cannon c1-5/archer
+d1-xs-s2,PROFILE_S1_S8,192,22918145,1,702090,3650,4,300,300,30,0,c3-4/cannon c4-4/cannon c6-4/archer c3-6/archer
+d1-xs-s1,S1=2;S2=1;S3=1;S4=4;S5=7;S6=0;S7=4;S8=0,196,24928261,1,630922,2197,4,300,300,29,0,c4-2/archer c5-2/archer c2-4/cannon c2-5/cannon
+d1-xs-s2,S1=2;S2=1;S3=1;S4=4;S5=7;S6=0;S7=4;S8=0,192,22918145,1,650623,3437,4,300,300,30,0,c3-3/cannon c6-3/archer c6-4/archer c3-6/cannon
+d1-xs-s3,S1=2;S2=1;S3=1;S4=4;S5=7;S6=0;S7=4;S8=0,196,24928261,1,650315,3226,4,300,300,28,0,c4-2/cannon c5-2/cannon c5-4/archer c4-5/archer
+d1-xs-s4,S1=2;S2=1;S3=1;S4=4;S5=7;S6=0;S7=4;S8=0,208,31757025,1,601520,4426,4,300,300,27,0,c2-4/cannon c2-5/cannon c3-5/archer c5-6/archer
+d1-xs-s5,S1=2;S2=1;S3=1;S4=4;S5=7;S6=0;S7=4;S8=0,208,31757025,1,633838,3022,4,300,300,30,0,c5-2/archer c2-3/cannon c5-3/archer c3-5/cannon

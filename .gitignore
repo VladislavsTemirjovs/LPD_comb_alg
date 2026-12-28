@@ -33,3 +33,6 @@ Thumbs.db
 # Secrets — Timefold Enterprise license must never be committed or baked into an image
 *.pem
 timefold-license*
+
+# Benchmark evaluation caches (wave/pair tables, regenerated on demand)
+benchmarks/cache/

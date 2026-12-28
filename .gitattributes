@@ -1,0 +1,4 @@
+# shell scripts must keep LF line endings (the Docker build runs backend/mvnw on Linux)
+mvnw text eol=lf
+*.sh text eol=lf
+Dockerfile text eol=lf

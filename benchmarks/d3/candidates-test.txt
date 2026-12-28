@@ -1,0 +1,6 @@
+# D3 test (reported once): the validation winner CAL + the four ablation profiles
+S1=0,S2=2,S3=4,S4=5,S5=1,S6=1,S7=2,S8=5
+PROFILE_S1_S3
+PROFILE_S1_S5
+PROFILE_S1_S7
+PROFILE_S1_S8
