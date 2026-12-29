@@ -76,7 +76,7 @@ describe('SettingsPanel', () => {
   it('offers only equal and calibrated weights, a tower choice per type, no targeting, all algorithms', async () => {
     const w = mountPanel()
     expect(w.findAll('[data-test=weights] option').map((o) => o.attributes('value')))
-      .toEqual(['PROFILE_S1_S8', 'PROFILE_REG'])
+      .toEqual(['PROFILE_REG', 'PROFILE_S1_S8'])
     expect(w.find('[data-test^=targeting]').exists()).toBe(false)
     expect(w.find('[data-test=use-archer]').exists()).toBe(true)
     expect(w.find('[data-test=max-cannon]').exists()).toBe(true)

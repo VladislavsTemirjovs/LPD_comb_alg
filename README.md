@@ -66,11 +66,13 @@ cd frontend && npm install && BACKEND_URL=http://localhost:8081 npm run dev   # 
 | S3 | uzbrukuma leņķis pret kustības virzienu | S7 | neiztērētā budžeta daļa |
 | S4 | torņa efektivitāte 25. vilnī (priekšaprēķins) | S8 | torņu pāru sinerģija (priekšaprēķināta pāru tabula) |
 
-- **Svari UI:** *Vienādi svari (S1–S8)* (noklusējums) vai *Kalibrētie svari (D6 regresija)*: S1 14, S2 7, S3 16,
+- **Svari UI:** *Kalibrētie svari (D6 regresija)* (noklusējums) vai *Vienādi svari (S1–S8)*. Kalibrētie: S1 14, S2 7, S3 16,
   S4 22, S5 21, S6 0, S7 0, S8 20. Kalibrētie svari ir pāru ranžēšanas regresijas koeficienti, kas prognozē kaujas
   iznākumu.
 - **Algoritmi:** FIRST_FIT konstrukcija + Late Acceptance / Hill Climbing / Tabu Search / Simulated Annealing.
-  Gājieni: maiņa, apmaiņa, dubultā maiņa un SynergyMove.
+  Noklusējums *Automātiski*: Tabu Search kartēm līdz 400 šūnām (20×20), lielākām Simulated Annealing (pēc D2).
+  Gājieni: maiņa, dubultā maiņa un SynergyMove (apmaiņa nav vajadzīga: sloti ir savstarpēji aizvietojami, tāpēc
+  divu slotu apmaiņa dod to pašu izvietojumu).
 
 ## Savas kartes
 
@@ -115,7 +117,7 @@ kritēriju tabula ar svariem un robežām U, torņi, maršruti un S8 pāri; *Tim
 ## Testi
 
 ```bash
-cd backend && ./mvnw test        # 303 testi (JUnit 5; Timefold ConstraintVerifier, simulators, REST, benchmark rīki)
+cd backend && ./mvnw test        # 305 testi (JUnit 5; Timefold ConstraintVerifier, simulators, REST, benchmark rīki)
 cd frontend && npm test          # Vitest
 ```
 
@@ -125,9 +127,11 @@ Visas komandas ir [`benchmarks/README.md`](benchmarks/README.md), rezultāti un 
 Instances ir XS–XL, katrai 5 sēklas. Galvenais salīdzinājums ir pie vienāda novērtēto gājienu skaita, tāpēc tas ir
 reproducējams neatkarīgi no datora; vienāda laika eksperiments ir atsevišķs.
 
-- Tabu Search ir labākais algoritms; XS instancēs tas sasniedz precīzo optimumu (pārbaudīts ar pilnu pārlasi).
-- Kalibrētie svari neredzētajā test2 kopā (25 kartes × 5 sēklas) dod 43,67 viļņus pret 42,89 ar vienādiem svariem:
-  +0,98 viļņa, Wilcoxon p = 0,028, pēc Holm korekcijas 0,17. Ieguvums ir neliels un tikai robežās nozīmīgs.
+- Tabu Search ir labākais algoritms XS–M kartēm (XS instancēs tas sasniedz precīzo optimumu, pārbaudīts ar pilnu
+  pārlasi), Simulated Annealing — L–XL kartēm.
+- Kalibrētie svari neredzētajā test2 kopā (25 kartes × 5 sēklas) dod vidēji 43,67 viļņus pret 42,89 ar vienādiem
+  svariem (+0,78 viļņa). Pēc mērķa y = viļņi + bāzes HP/101, vidēji pa kartēm, starpība ir Δy = +0,98
+  (95 % CI −0,44…+2,32), Wilcoxon p = 0,028, pēc Holm korekcijas 0,17. Ieguvums ir neliels un tikai robežās nozīmīgs.
 - SynergyMove un NearbyMove pie vienāda gājienu budžeta uzlabojumu nedod. Dubultā maiņa ir būtiska: bez tās vidēji
   −1,14 viļņi.
 - Visi ar gājienu limitu kontrolētie rezultāti un kalibrācija ar gala kodu atkārtojas bit-precīzi

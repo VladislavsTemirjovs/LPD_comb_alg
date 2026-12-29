@@ -63,10 +63,11 @@ public class CatalogController {
         return scenarios.resolve(null, scenario);
     }
 
-    /** Local search variants a job may choose (C3); the first is the default. */
+    /** Local search variants a job may choose (C3); the first, AUTO (by map size, Q-D2-1), is the default. */
     @GetMapping("/algorithms")
     public List<String> algorithms() {
-        return Arrays.stream(lv.towerdefense.solver.Algorithm.values()).map(Enum::name).toList();
+        return java.util.stream.Stream.concat(java.util.stream.Stream.of(lv.towerdefense.solver.Algorithm.AUTO),
+                Arrays.stream(lv.towerdefense.solver.Algorithm.values()).map(Enum::name)).toList();
     }
 
     @GetMapping("/weights")

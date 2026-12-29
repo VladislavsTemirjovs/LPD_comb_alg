@@ -243,6 +243,25 @@ Observations:
   therefore stay secondary to the equal-moves results.
 - The re-run solver time of the test2 rows was 1.09× the original (machine state); the results are identical.
 
+## 6b. Boundary of the AUTO algorithm choice (DEF-1, 2026-12-29)
+
+The default algorithm `AUTO` uses Tabu Search on maps of at most 400 cells and Simulated Annealing above
+(`Algorithm.AUTO_TABU_MAX_CELLS`), because D2 measured TS best on XS–M (≤ 256 cells) and SA best on L–XL (≥ 576).
+Probe at the boundary itself: five 20×20 maps from the D1 generator with PROPOSED in-between parameters
+(3 routes, 1 waypoint, obstacles 8 %, maxTowers 9, budget 550; `boundary/Gen20.java`, seeds 11–15) plus the built-in
+`v08-m-20x20` (renamed `d1-v08-s0`); PROFILE_REG, CH start, 5 seeds, 1 300 000 evaluated moves per run, TS vs SA.
+Files: `boundary/m20.csv`, `boundary/m20.csv.env.json`, `boundary/maps/`.
+
+| Algorithm | Waves | y | Mean gap (soft) | Hits (best seen) | Mean time s |
+|---|---:|---:|---:|---:|---:|
+| Tabu Search | 47.33 | 47.74 | 875 | 20 / 30 | 77 |
+| Simulated Annealing | 47.30 | 47.72 | 428 | 23 / 30 | 81 |
+
+Per map the battle results are equal except d1-m20-s13 (TS 44.0, SA 43.8 waves); SA is closer to the best soft score
+on 3 maps, TS on 1, equal on 2. At 20×20 the two algorithms are equivalent in battle and SA is slightly better in soft score, so the
+boundary lies at about this size; 400 cells is kept (the battle, the primary measure, does not distinguish them).
+Six maps are too few for a significance test; this is a plausibility check, not a calibration.
+
 ## 7. Findings and limitations
 
 - Local search always improves the construction heuristic substantially; XS is solved exactly.
@@ -253,7 +272,7 @@ Observations:
 - Wave-based criteria (S4/S5) help; pairwise synergy (S8) and the calibrated weights help on large maps and hurt on
   small ones.
 - D3 calibration (random search) rested on few instances and did not generalise (CAL −0.57 on test2). The D6
-  regression weights did (+0.98 vs equal weights, best mean rank), but the effect is about one wave and borderline
+  regression weights did (Δy +0.98 vs equal weights, +0.78 in mean waves, best mean rank), but the effect is about one wave and borderline
   significant.
 - The criteria S1–S6 are strongly collinear; individual S1/S3 weights are not identifiable, only their sum.
 - A small weight on S2 lets the optimiser occasionally leave one route without a tower (l-s12): a minimum-coverage

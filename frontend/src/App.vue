@@ -21,8 +21,8 @@ const scenario = ref<Scenario | null>(null)
 const fileScenario = ref<{ json: unknown; scenario: Scenario; fileName: string } | null>(null)
 const settings = ref<SolveSettings>({
   scenarioId: '',
-  weights: 'PROFILE_S1_S8',
-  algorithm: 'LATE_ACCEPTANCE',
+  weights: 'PROFILE_REG',
+  algorithm: 'AUTO',
   budget: null,
   maxTowers: null,
   towerLimits: {},

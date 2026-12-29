@@ -40,9 +40,30 @@ public enum Algorithm {
         try {
             return valueOf(name.trim().toUpperCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("unknown algorithm '" + name + "', known: "
+            throw new IllegalArgumentException("unknown algorithm '" + name + "', known: " + AUTO + ", "
                     + java.util.Arrays.toString(values()));
         }
+    }
+
+    /** Request value that lets the map size choose the algorithm (Q-D2-1); also used when none is given. */
+    public static final String AUTO = "AUTO";
+
+    /**
+     * Largest map (width × height cells) solved with Tabu Search under {@link #AUTO}; larger maps use Simulated
+     * Annealing. D2 (EXP-24/26) measured Tabu Search best on XS–M (≤ 16×16 = 256 cells) and Simulated Annealing best
+     * on L–XL (≥ 24×24 = 576); nothing was measured in between, so this boundary (20×20) is PROPOSED.
+     */
+    public static final int AUTO_TABU_MAX_CELLS = 400;
+
+    /** The algorithm {@link #AUTO} picks for a map of this size. */
+    public static Algorithm forMapSize(int width, int height) {
+        return (long) width * height <= AUTO_TABU_MAX_CELLS ? TABU_SEARCH : SIMULATED_ANNEALING;
+    }
+
+    /** Request value → algorithm: {@code null}, blank or {@link #AUTO} = {@link #forMapSize}, else {@link #parse}. */
+    public static Algorithm resolve(String name, int width, int height) {
+        return name == null || name.isBlank() || AUTO.equalsIgnoreCase(name.trim())
+                ? forMapSize(width, height) : parse(name);
     }
 
     /** The configuration key of this algorithm for the given weight mode (SA's temperature depends on it). */

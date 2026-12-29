@@ -70,4 +70,17 @@ class AlgorithmTest {
         assertThatThrownBy(() -> Algorithm.parse("GENETIC")).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("HILL_CLIMBING");
     }
+
+    @Test
+    void autoPicksTabuSearchUpTo400CellsAndSimulatedAnnealingAbove() {
+        assertThat(Algorithm.forMapSize(8, 8)).isEqualTo(Algorithm.TABU_SEARCH);
+        assertThat(Algorithm.forMapSize(16, 16)).isEqualTo(Algorithm.TABU_SEARCH);
+        assertThat(Algorithm.forMapSize(20, 20)).isEqualTo(Algorithm.TABU_SEARCH);
+        assertThat(Algorithm.forMapSize(21, 20)).isEqualTo(Algorithm.SIMULATED_ANNEALING);
+        assertThat(Algorithm.forMapSize(24, 24)).isEqualTo(Algorithm.SIMULATED_ANNEALING);
+        assertThat(Algorithm.resolve(null, 32, 32)).isEqualTo(Algorithm.SIMULATED_ANNEALING);
+        assertThat(Algorithm.resolve(" auto ", 12, 12)).isEqualTo(Algorithm.TABU_SEARCH);
+        assertThat(Algorithm.resolve("late_acceptance", 32, 32)).isEqualTo(Algorithm.LATE_ACCEPTANCE);
+        assertThatThrownBy(() -> Algorithm.resolve("GENETIC", 8, 8)).hasMessageContaining("AUTO");
+    }
 }

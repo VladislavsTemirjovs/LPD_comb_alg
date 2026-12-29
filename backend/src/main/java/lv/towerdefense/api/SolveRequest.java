@@ -14,8 +14,10 @@ import java.util.Map;
  * @param spentLimitSeconds          wall-clock limit, 1…{@value SolveJobService#MAX_SECONDS}; default from solverConfig.xml (30 s)
  * @param unimprovedSpentLimitSeconds stop earlier after this many seconds without a better score; default 5 s
  * @param fullPairs                  S8 only: simulate every feasible pair instead of the sparse candidates
- * @param algorithm                  local search: LATE_ACCEPTANCE (default), HILL_CLIMBING, TABU_SEARCH,
- *                                   SIMULATED_ANNEALING (C3)
+ * @param algorithm                  local search: AUTO (default; Tabu Search on maps of at most
+ *                                   {@value lv.towerdefense.solver.Algorithm#AUTO_TABU_MAX_CELLS} cells, else Simulated
+ *                                   Annealing; the job status names the one used), LATE_ACCEPTANCE, HILL_CLIMBING,
+ *                                   TABU_SEARCH, SIMULATED_ANNEALING (C3)
  * @param budget                     overrides the scenario's budget (C3), 0…1 000 000
  * @param maxTowers                  overrides the scenario's tower count (C3), 1…buildable cells
  * @param targeting                  per tower type target priority, merged over the scenario's (C3; never optimised)

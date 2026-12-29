@@ -47,7 +47,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class SolveJobService implements DisposableBean {
 
-    public static final String DEFAULT_WEIGHTS = "PROFILE_S1_S8";
+    public static final String DEFAULT_WEIGHTS = "PROFILE_REG";
     public static final int MAX_SECONDS = 600;
     static final int DEFAULT_SECONDS = 30;
     static final int DEFAULT_UNIMPROVED_SECONDS = 5;
@@ -130,7 +130,7 @@ public class SolveJobService implements DisposableBean {
         }
         Scenario scenario = ScenarioCatalog.withOverrides(scenarios.resolve(r.scenarioId(), r.scenario()),
                 r.budget(), r.maxTowers(), r.targeting());
-        Algorithm algorithm = Algorithm.parse(r.algorithm());
+        Algorithm algorithm = Algorithm.resolve(r.algorithm(), scenario.map().width(), scenario.map().height());
         String weightsName = r.weights() == null || r.weights().isBlank() ? DEFAULT_WEIGHTS : r.weights();
         EvaluationWeights weights = parseWeights(weightsName);
         if (weights.weight(Criterion.S8_SYNERGY) > 0 && scenario.rules() == null) {

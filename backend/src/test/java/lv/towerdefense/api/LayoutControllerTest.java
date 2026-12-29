@@ -94,8 +94,9 @@ class LayoutControllerTest {
         mvc.perform(get("/api/scenarios/nope")).andExpect(status().isNotFound());
         mvc.perform(get("/api/scenarios/..%2Fapplication")).andExpect(status().is4xxClientError());
         mvc.perform(get("/api/algorithms")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0]").value("LATE_ACCEPTANCE"))
-                .andExpect(jsonPath("$.length()").value(4));
+                .andExpect(jsonPath("$[0]").value("AUTO"))
+                .andExpect(jsonPath("$[1]").value("LATE_ACCEPTANCE"))
+                .andExpect(jsonPath("$.length()").value(5));
         mvc.perform(get("/api/weights")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].name", hasItem("PROFILE_S1_S8")))
                 .andExpect(jsonPath("$[?(@.name == 'PROFILE_S1_S3')].weights.S3_ANGLE").value(hasItem(1)))

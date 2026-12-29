@@ -72,6 +72,8 @@ class SolveControllerTest {
                 {"scenarioId": "xs-8x8", "weights": "S1", "spentLimitSeconds": 2, "unimprovedSpentLimitSeconds": 2}""");
         String id = s.path("jobId").asString();
         assertThat(s.path("weights").asString()).isEqualTo("S1");
+        // no algorithm given = AUTO: 8x8 = 64 cells <= 400, so Tabu Search (Q-D2-1)
+        assertThat(s.path("algorithm").asString()).isEqualTo("TABU_SEARCH");
         assertThat(s.path("spentLimitSeconds").asInt()).isEqualTo(2);
         JsonNode done = poll(id, Duration.ofSeconds(120), j -> FINAL.contains(j.path("phase").asString()));
         assertThat(done.path("phase").asString()).isEqualTo("DONE");
@@ -168,6 +170,18 @@ class SolveControllerTest {
         mvc.perform(post("/api/jobs").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"scenarioId\": \"xs-8x8\", \"maxTowers\": 0}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void withoutWeightsAndAlgorithmTheJobUsesTheCalibratedProfileAndTheMapSizeRule() throws Exception {
+        JsonNode s = start("""
+                {"scenarioId": "xs-8x8", "algorithm": "auto", "spentLimitSeconds": 1, "unimprovedSpentLimitSeconds": 1}""");
+        assertThat(s.path("weights").asString()).isEqualTo("PROFILE_REG");
+        assertThat(s.path("algorithm").asString()).isEqualTo("TABU_SEARCH");
+        JsonNode done = poll(s.path("jobId").asString(), Duration.ofSeconds(120),
+                j -> FINAL.contains(j.path("phase").asString()));
+        assertThat(done.path("phase").asString()).isEqualTo("DONE");
+        assertThat(done.path("feasible").asBoolean()).isTrue();
     }
 
     @Test

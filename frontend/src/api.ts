@@ -186,10 +186,10 @@ export interface SolveSettings {
 /** U1 choice of one tower type in the form. */
 export interface TowerLimit { use: boolean; max: number | null }
 
-/** The weight profiles offered in the UI: equal weights and the D6 calibrated ones (others stay API-only). */
+/** The weight profiles offered in the UI: the D6 calibrated ones (default, Q-W-1) and equal weights (others stay API-only). */
 export const WEIGHT_CHOICES: { name: string; label: string }[] = [
-  { name: 'PROFILE_S1_S8', label: 'Vienādi svari (S1–S8)' },
   { name: 'PROFILE_REG', label: 'Kalibrētie svari (D6 regresija)' },
+  { name: 'PROFILE_S1_S8', label: 'Vienādi svari (S1–S8)' },
 ]
 
 /** UI label of a weights name (the name itself for API-only presets). */
