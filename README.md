@@ -7,11 +7,14 @@ skaidrojumu un kaujas atskaņošanu.
 
 **Tehnoloģijas:** Java 21, Spring Boot 4.2.1, Timefold Solver Enterprise 2.9.0, Maven Wrapper, Vue 3 + Vite, Docker.
 
+**Saites:** GitHub — https://github.com/VladislavsTemirjovs/LPD_comb_alg ·
+Docker Hub — https://hub.docker.com/r/vladislavstemirjovs/tower-defense-optimizer
+
 | Mape | Saturs |
 |---|---|
 | `backend/` | domēns, score (Constraint Streams), solver, kaujas simulators, REST API, benchmark rīki (`bench/`) |
 | `frontend/` | Vue 3 UI: iestatījumi, karte, score sadalījums, manuāla izvietošana, kaujas atskaņošana |
-| `datasets/` | ģenerētās instances: `d1` (XS–XL, sēklas 1–8), `d6` (neredzētā testa kopa test2, sēklas 11–15) |
+| `datasets/` | ģenerētās instances: `d1` (XS–XL, sēklas 1–5), `d6` (sēklas 6–8 un neredzētā testa kopa test2, sēklas 11–15), `examples/` (lietotāja kartes piemērs) |
 | `benchmarks/` | benchmark rezultāti (CSV), analīzes skripti, [`RESULTS.md`](benchmarks/RESULTS.md), [`README.md`](benchmarks/README.md) |
 
 ## Palaišana
@@ -26,6 +29,10 @@ docker run --rm -p 8081:8080 \
   vladislavstemirjovs/tower-defense-optimizer:1.0.0
 # atver http://localhost:8081
 ```
+
+`/ceļš/uz/timefold-license.pem` aizstāj ar īsto licences faila ceļu; WSL tas ir, piemēram,
+`/mnt/c/Users/<lietotājs>/timefold-license.pem`. Ja ports 8081 ir aizņemts, maini kreiso skaitli, piemēram,
+`-p 8091:8080` → http://localhost:8091.
 
 Licenci var padot arī kā tekstu: `-e TIMEFOLD_LICENSE="$(cat timefold-license.pem)"`. Vēl viena iespēja ir
 `docker compose up --build`, kas ceļu nolasa no `.env` (skat. `.env.example`). Lokāls build:
@@ -65,6 +72,23 @@ cd frontend && npm install && BACKEND_URL=http://localhost:8081 npm run dev   # 
 - **Algoritmi:** FIRST_FIT konstrukcija + Late Acceptance / Hill Climbing / Tabu Search / Simulated Annealing.
   Gājieni: maiņa, apmaiņa, dubultā maiņa un SynergyMove.
 
+## Savas kartes
+
+Panelī *Iestatījumi* ir poga **📂 Ielādēt scenāriju (JSON)**. Serveris failu pārbauda, ielādētā karte parādās
+scenāriju sarakstā (📄), un to var optimizēt, novērtēt, simulēt un atskaņot tāpat kā iebūvētās. Ja failā ir kļūdas
+(piemēram, maršrutā ir pārrāvums), to saraksts parādās zem iestatījumiem. Formāts ir tāds pats kā iebūvētajiem
+scenārijiem; piemērs ir [`datasets/examples/zigzag-10x8.json`](datasets/examples/zigzag-10x8.json):
+
+```json
+{ "schemaVersion": 2, "id": "mana-karte", "name": "…", "rules": "r1-0.2", "budget": 300, "maxTowers": 4,
+  "map": { "width": 10, "height": 8, "obstacles": [{"x": 4, "y": 3}],
+           "routes": [{ "id": "main", "cells": [{"x": 0, "y": 1}, {"x": 1, "y": 1}, …] }] } }
+```
+
+Maršruta šūnas ir secīgas kaimiņšūnas, un maršruts beidzas bāzē; maršrutu var būt vairāki. Būvējamās šūnas nav
+jānorāda: tās ir visas šūnas, kas nav ceļš un nav šķērslis. Tāpat var ielādēt jebkuru benchmark instanci no
+`datasets/d1/` un `datasets/d6/` (XS–XL, arī neredzēto test2 kopu).
+
 ## Testa piemēri caur UI
 
 Pārbaudīts 2026-12-29 caur to pašu REST API, ko izmanto UI. Visur, kur nav norādīts citādi, budžets un torņu skaits
@@ -82,6 +106,8 @@ uz lēnāka datora var dot nedaudz citu score; XS piemēros rezultāts ir precī
 | T7 | turpinājums T6 (vajag licenci) | uzklikšķini uz viena Archer torņa (klikšķis maina tipu Archer → Cannon → Magic → Ice → tukšs) → *Novērtēt* | statusā „pārsniegts ierobežojums”, cena 350 / 300; score `-50hard/…`, ierobežojums „Budget overflow” |
 | T8 | rezultāts pēc T1 | sadaļā *Kaujas atskaņošana* vilnis 25 → *Atskaņot vilni*; pamēģini pauzi, ātrumu un slīdni | ienaidnieki iet pa maršrutu, torņi šauj, vilnis 25 pilnībā atvairīts |
 | T9 | `v08-m-20x20`, Vienādi svari, laiks 120 s | *Optimizēt*, pēc dažām sekundēm *Apturēt* | darba fāze `STOPPED`, labākais atrastais risinājums paliek redzams |
+| T10 | *Ielādēt scenāriju (JSON)* → `datasets/examples/zigzag-10x8.json`, Tabu Search, 10 s | *Optimizēt*, *Simulēt kauju* | sarakstā „📄 example-zigzag-10x8 — 10×8, 1 maršr., 51 šūnas”; derīgs risinājums, kauja ≈ 39/50 |
+| T11 | ielādē `datasets/d6/d1-xl-s15.json` (neredzētā test2, XL 32×32) | *Optimizēt* (30 s), *Simulēt kauju* | karte 32×32 ar 3 maršrutiem; derīgs (`0hard/…`), ap 10 torņiem; kauja 50/50 |
 
 Score skaidrojums: pēc optimizācijas atver *Optimizācijas dati (Timefold)*. Tur ir score sadalījums pa kritērijiem,
 kritēriju tabula ar svariem un robežām U, torņi, maršruti un S8 pāri; *Timefold detaļas* rāda ierobežojumu analīzi.
@@ -89,7 +115,7 @@ kritēriju tabula ar svariem un robežām U, torņi, maršruti un S8 pāri; *Tim
 ## Testi
 
 ```bash
-cd backend && ./mvnw test        # 302 testi (JUnit 5; Timefold ConstraintVerifier, simulators, REST, benchmark rīki)
+cd backend && ./mvnw test        # 303 testi (JUnit 5; Timefold ConstraintVerifier, simulators, REST, benchmark rīki)
 cd frontend && npm test          # Vitest
 ```
 
@@ -113,6 +139,7 @@ reproducējams neatkarīgi no datora; vienāda laika eksperiments ir atsevišķs
 |---|---|---|
 | GET | `/api/scenarios`, `/api/scenarios/{id}`, `/api/algorithms`, `/api/weights` | katalogs |
 | GET | `/api/info` | vai pieejama score analīze (Timefold Enterprise licence) |
+| POST | `/api/scenarios/validate` | pārbauda lietotāja scenāriju; atgriež to ar aprēķinātām šūnām vai 400 ar kļūdām |
 | POST | `/api/jobs` | asinhrona risināšana (`SolverManager`); atgriež `jobId` |
 | GET | `/api/jobs/{id}`, `/api/jobs/{id}/solution`, `/api/jobs/{id}/analysis` | statuss, labākais risinājums, score analīze |
 | POST | `/api/jobs/{id}/stop` | apturēšana |

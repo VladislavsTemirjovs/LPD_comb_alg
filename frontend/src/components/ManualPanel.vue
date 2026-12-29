@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { BuildableCell, LayoutEvaluation, Scenario, SimulationResponse, SolutionReport } from '../api'
-import { api } from '../api'
+import { api, scenarioRefOf } from '../api'
 import type { PlacedTower } from '../geometry'
 import MapView from './MapView.vue'
 import ResultPanel from './ResultPanel.vue'
@@ -76,7 +76,8 @@ function fromBest() {
 /** P1-I2: the layout as one entry of benchmarks/p1/manual-layouts.json (schema td-manual/1). */
 const copied = ref<string | null>(null)
 function manualEntry(): string {
-  const { scenarioId, budget, maxTowers, towerLimits } = props.request
+  const { budget, maxTowers, towerLimits } = props.request
+  const scenarioId = props.request.scenarioId ?? props.scenario?.id
   const entry: Record<string, unknown> = { scenario: scenarioId, author: '', towers: towers.value.map((t) => t.optionId) }
   if (budget != null) entry.budget = budget
   if (maxTowers != null) entry.maxTowers = maxTowers
@@ -93,8 +94,9 @@ async function copyLayout() {
 }
 
 function body(): Record<string, unknown> {
-  const { scenarioId, weights, budget, maxTowers, towerLimits } = props.request
-  return { scenarioId, weights, budget, maxTowers, towerLimits, towers: towers.value.map((t) => t.optionId) }
+  const { weights, budget, maxTowers, towerLimits } = props.request
+  return { ...scenarioRefOf(props.request), weights, budget, maxTowers, towerLimits,
+    towers: towers.value.map((t) => t.optionId) }
 }
 
 async function evaluate() {
@@ -113,15 +115,16 @@ async function evaluate() {
 /** budget / maxTowers / towerLimits of the form, as for /api/simulate (replay of the manual layout). */
 const manualOverrides = computed(() => {
   const { budget, maxTowers, towerLimits } = props.request
-  return { budget, maxTowers, towerLimits }
+  // a scenario loaded from a file travels with the replay request (scenarioId would name a built-in one)
+  return { ...(props.request.scenario != null ? { scenario: props.request.scenario } : {}), budget, maxTowers, towerLimits }
 })
 
 async function simulate() {
   simulating.value = true
   error.value = null
   try {
-    const { scenarioId, budget, maxTowers, towerLimits } = props.request
-    simulation.value = await api.simulate({ scenarioId, budget, maxTowers, towerLimits,
+    const { budget, maxTowers, towerLimits } = props.request
+    simulation.value = await api.simulate({ ...scenarioRefOf(props.request), budget, maxTowers, towerLimits,
       towers: towers.value.map((t) => t.optionId) })
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)

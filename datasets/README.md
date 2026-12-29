@@ -56,3 +56,8 @@ meets it at its original 600 (4 of 5 lose); XL survived everywhere at 700 and 60
 
 D6 roles of the d1 seeds: 1–3 train (the D3 train and validation maps), 4–5 validation. The d1 test seeds 4–5 were
 already reported once in D3, so they can no longer serve as an unseen test set; `test2` takes that role.
+
+## examples — user map
+
+`examples/zigzag-10x8.json` is a hand-made map in the same scenario format (one zigzag route, three obstacles,
+rules `r1-0.2`). Load it in the UI with *Ielādēt scenāriju (JSON)* or send it inline as `"scenario"` to the API.

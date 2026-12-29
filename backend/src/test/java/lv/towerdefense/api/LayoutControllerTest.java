@@ -42,6 +42,40 @@ class LayoutControllerTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
+    /** A user map as the UI uploads it: 6×4, one straight route, one obstacle, rules from the catalog. */
+    private static final String MY_MAP = """
+            {"schemaVersion": 2, "id": "my-map", "name": "My map", "rules": "r1-0.2", "budget": 200, "maxTowers": 2,
+             "map": {"width": 6, "height": 4, "obstacles": [{"x": 0, "y": 3}],
+                     "routes": [{"id": "r", "cells": [{"x": 0, "y": 1}, {"x": 1, "y": 1}, {"x": 2, "y": 1},
+                                                      {"x": 3, "y": 1}, {"x": 4, "y": 1}, {"x": 5, "y": 1}]}]}}""";
+
+    @Test
+    void aUserScenarioIsValidatedAndUsableInEvaluateAndSimulate() throws Exception {
+        mvc.perform(post("/api/scenarios/validate").contentType(MediaType.APPLICATION_JSON).content(MY_MAP))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("my-map"))
+                .andExpect(jsonPath("$.map.buildableCells.length()").value(6 * 4 - 6 - 1))   // derived
+                .andExpect(jsonPath("$.towerTypes.length()").value(4))
+                .andExpect(jsonPath("$.rules.version").value("r1-0.2"));
+        String broken = MY_MAP.replace("{\"x\": 3, \"y\": 1}, ", "");   // a gap in the route
+        assertThat(broken).isNotEqualTo(MY_MAP);
+        mvc.perform(post("/api/scenarios/validate").contentType(MediaType.APPLICATION_JSON).content(broken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid scenario"))
+                .andExpect(jsonPath("$.details").isNotEmpty());
+        mvc.perform(post("/api/scenarios/validate").contentType(MediaType.APPLICATION_JSON).content("{not json"))
+                .andExpect(status().isBadRequest());
+        JsonNode ev = postJson("/api/evaluate", """
+                {"scenario": %s, "weights": "PROFILE_S1_S8", "towers": ["c1-0/archer", "c3-2/cannon"]}"""
+                .formatted(MY_MAP));
+        assertThat(ev.path("report").path("scenarioId").asString()).isEqualTo("my-map");
+        assertThat(ev.path("report").path("feasible").asBoolean()).isTrue();
+        JsonNode sim = postJson("/api/simulate", """
+                {"scenario": %s, "towers": ["c1-0/archer", "c3-2/cannon"]}""".formatted(MY_MAP));
+        assertThat(sim.path("scenarioId").asString()).isEqualTo("my-map");
+        assertThat(sim.path("result").path("wavesCompleted").asInt()).isBetween(0, 50);
+    }
+
     @Test
     void catalogListsBuiltInScenariosAndPresets() throws Exception {
         mvc.perform(get("/api/scenarios")).andExpect(status().isOk())

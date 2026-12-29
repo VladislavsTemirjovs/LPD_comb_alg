@@ -22,7 +22,8 @@ const props = withDefaults(defineProps<{
 
 /** The /api/simulate body of the simulated layout, for the replay (P1-I3). */
 const replayRequest = computed(() => props.simulation
-  ? { scenarioId: props.simulation.scenarioId, towers: props.simulation.towers, ...props.overrides }
+  ? { ...('scenario' in props.overrides ? {} : { scenarioId: props.simulation.scenarioId }),
+      towers: props.simulation.towers, ...props.overrides }
   : null)
 /** First wave the base did not survive, else the last wave: the most telling wave to watch. */
 const replayWave = computed(() => {

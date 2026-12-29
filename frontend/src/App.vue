@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
-  ApiError, FINAL_PHASES, api, buildSolveRequest, overridesOf,
+  ApiError, FINAL_PHASES, api, buildSolveRequest, overridesOf, scenarioRefOf, FILE_SCENARIO,
   type JobStatus, type LayoutEvaluation, type Scenario, type ScenarioSummary, type SimulationResponse, type SolutionReport,
   type SolveSettings, type WeightPreset,
 } from './api'
@@ -17,6 +17,8 @@ const scenarios = ref<ScenarioSummary[]>([])
 const weights = ref<WeightPreset[]>([])
 const algorithms = ref<string[]>([])
 const scenario = ref<Scenario | null>(null)
+/** A scenario loaded from a JSON file: shown in the list as an extra entry until another file replaces it. */
+const fileScenario = ref<{ json: unknown; scenario: Scenario; fileName: string } | null>(null)
 const settings = ref<SolveSettings>({
   scenarioId: '',
   weights: 'PROFILE_S1_S8',
@@ -53,20 +55,50 @@ function showError(e: unknown) {
   errorDetails.value = e instanceof ApiError ? e.details : []
 }
 
+/** The form defaults of a scenario (its budget, tower count, all tower types allowed). */
+function applyScenario(s: Scenario | null, id: string, json?: unknown) {
+  scenario.value = s
+  settings.value = {
+    ...settings.value,
+    scenarioId: id,
+    scenarioJson: json,
+    budget: s?.budget ?? null,
+    maxTowers: s?.maxTowers ?? null,
+    towerLimits: Object.fromEntries((s?.towerTypes ?? []).map((t) => [t.id, { use: true, max: null }])),
+  }
+  if (!s?.rules && settings.value.weights !== 'S1') settings.value.weights = 'S1'
+}
+
 async function selectScenario(id: string) {
+  if (id === FILE_SCENARIO) {
+    if (fileScenario.value) applyScenario(fileScenario.value.scenario, FILE_SCENARIO, fileScenario.value.json)
+    return
+  }
   try {
-    const s = await api.scenario(id)
-    scenario.value = s
-    settings.value = {
-      ...settings.value,
-      scenarioId: id,
-      budget: s?.budget ?? null,
-      maxTowers: s?.maxTowers ?? null,
-      towerLimits: Object.fromEntries((s?.towerTypes ?? []).map((t) => [t.id, { use: true, max: null }])),
-    }
-    if (!s?.rules && settings.value.weights !== 'S1') settings.value.weights = 'S1'
+    applyScenario(await api.scenario(id), id)
   } catch (e) {
     showError(e)
+  }
+}
+
+/** Reads a scenario JSON file, lets the server validate it and selects it; errors are shown in the job panel. */
+async function loadScenarioFile(file: File) {
+  error.value = null
+  errorDetails.value = []
+  let json: unknown
+  try {
+    json = JSON.parse(await file.text())
+  } catch (e) {
+    showError(new Error(`${file.name}: nav derīgs JSON (${e instanceof Error ? e.message : e})`))
+    return
+  }
+  try {
+    const s = await api.validateScenario(json)
+    if (!s) return
+    fileScenario.value = { json, scenario: s, fileName: file.name }
+    applyScenario(s, FILE_SCENARIO, json)
+  } catch (e) {
+    showError(e instanceof ApiError ? new ApiError(e.status, `${file.name}: ${e.message}`, e.details) : e)
   }
 }
 
@@ -124,11 +156,12 @@ async function simulate() {
   if (!report.value) return
   simulating.value = true
   try {
-    simOverrides.value = overridesOf(lastRequest)
+    // a scenario loaded from a file travels with the request (and with the replay of this simulation)
+    simOverrides.value = { ...overridesOf(lastRequest), ...('scenario' in lastRequest ? scenarioRefOf(lastRequest) : {}) }
     simulation.value = await api.simulate({
-      scenarioId: report.value.scenarioId,
-      towers: report.value.towers.map((t) => t.optionId),
+      ...('scenario' in simOverrides.value ? {} : { scenarioId: report.value.scenarioId }),
       ...simOverrides.value,
+      towers: report.value.towers.map((t) => t.optionId),
     })
   } catch (e) {
     showError(e)
@@ -166,8 +199,8 @@ onUnmounted(() => clearTimeout(timer))
   <main>
     <div class="left">
       <SettingsPanel v-model="settings" :scenarios="scenarios" :weights="weights" :algorithms="algorithms"
-                     :scenario="scenario" :running="running" @start="start" @stop="stop"
-                     @scenario-change="selectScenario" />
+                     :scenario="scenario" :running="running" :file-scenario="fileScenario" @start="start" @stop="stop"
+                     @scenario-change="selectScenario" @scenario-file="loadScenarioFile" />
       <JobPanel :job="job" :error="error" :error-details="errorDetails" />
     </div>
     <div class="right">

@@ -5,8 +5,11 @@ import lv.towerdefense.domain.EvaluationWeights;
 import lv.towerdefense.domain.Scenario;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
 
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -48,6 +51,16 @@ public class CatalogController {
     @GetMapping("/scenarios/{id}")
     public Scenario scenario(@PathVariable String id) {
         return scenarios.get(id);
+    }
+
+    /**
+     * Validates a user scenario (the same JSON v2 as the built-in files) and returns it as the solver sees it (derived
+     * buildable cells, tower types and rules from the catalog), so the UI can draw it before solving. A broken scenario
+     * is a 400 with the list of errors. Nothing is stored: jobs, evaluate and simulate take the scenario inline.
+     */
+    @PostMapping("/scenarios/validate")
+    public Scenario validate(@RequestBody JsonNode scenario) {
+        return scenarios.resolve(null, scenario);
     }
 
     /** Local search variants a job may choose (C3); the first is the default. */

@@ -179,6 +179,8 @@ export interface SolveSettings {
   spentLimitSeconds: number
   unimprovedSpentLimitSeconds: number
   fullPairs: boolean
+  /** A scenario loaded from a JSON file (sent inline instead of scenarioId); absent for built-in scenarios. */
+  scenarioJson?: unknown
 }
 
 /** U1 choice of one tower type in the form. */
@@ -207,7 +209,7 @@ export function towerLimitsOf(limits: Record<string, TowerLimit>): Record<string
 /** Settings → POST /api/jobs body; only settings that differ from the scenario are sent. */
 export function buildSolveRequest(s: SolveSettings, scenario?: Scenario | null): Record<string, unknown> {
   const body: Record<string, unknown> = {
-    scenarioId: s.scenarioId,
+    ...(s.scenarioJson != null ? { scenario: s.scenarioJson } : { scenarioId: s.scenarioId }),
     weights: s.weights,
     algorithm: s.algorithm,
     spentLimitSeconds: s.spentLimitSeconds,
@@ -219,6 +221,17 @@ export function buildSolveRequest(s: SolveSettings, scenario?: Scenario | null):
   const limits = towerLimitsOf(s.towerLimits)
   if (limits) body.towerLimits = limits
   return body
+}
+
+/** Value of the scenario list entry for a scenario loaded from a JSON file. */
+export const FILE_SCENARIO = '__file__'
+
+/**
+ * The scenario of a request body as the API takes it: {@code {scenario}} for a loaded JSON file, else
+ * {@code {scenarioId}} (exactly one of them may be sent).
+ */
+export function scenarioRefOf(body: Record<string, unknown>): Record<string, unknown> {
+  return body.scenario != null ? { scenario: body.scenario } : { scenarioId: body.scenarioId }
 }
 
 /** The overrides of a job's settings, reused for /api/evaluate and /api/simulate of its result. */
@@ -254,6 +267,8 @@ export interface ServiceInfo { scoreAnalysis: boolean; message: string | null }
 
 export const api = {
   info: () => request<ServiceInfo>('GET', '/api/info'),
+  /** Validates a user scenario JSON; 400 with details when it breaks a rule. */
+  validateScenario: (json: unknown) => request<Scenario>('POST', '/api/scenarios/validate', json),
   scenarios: () => request<ScenarioSummary[]>('GET', '/api/scenarios').then((r) => r ?? []),
   scenario: (id: string) => request<Scenario>('GET', `/api/scenarios/${encodeURIComponent(id)}`),
   weights: () => request<WeightPreset[]>('GET', '/api/weights').then((r) => r ?? []),
