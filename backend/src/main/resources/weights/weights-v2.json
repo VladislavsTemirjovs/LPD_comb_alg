@@ -1,0 +1,10 @@
+{
+  "schema": "td-weights/1",
+  "version": "w2",
+  "status": "APPROVED 2026-12-29 (decision D6-3) — weights fitted from data in D6: pairwise ranking regression of the battle outcome on the normalised criteria (21 600 sampled layouts, 30 training maps), chosen on 10 validation maps and tested once on 25 unseen maps (benchmarks/RESULTS.md section 4). weights-v1 stays unchanged.",
+  "normalization": "N1",
+  "profiles": {
+    "PROFILE_REG": {"S1_COVERAGE": 14, "S2_WEAKEST_ROUTE": 7, "S3_ANGLE": 16, "S4_WAVE_25": 22, "S5_WAVE_50": 21,
+                    "S6_UNIQUE_COVERAGE": 0, "S7_SAVINGS": 0, "S8_SYNERGY": 20}
+  }
+}

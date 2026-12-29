@@ -8,7 +8,7 @@ import ResultPanel from './ResultPanel.vue'
 
 const props = defineProps<{
   scenario: Scenario | null
-  /** weights / budget / maxTowers / targeting of the settings form, so the manual layout is scored the same way */
+  /** weights / budget / maxTowers / towerLimits of the settings form, so the manual layout is scored the same way */
   request: Record<string, unknown>
   /** the optimizer's best layout, to start editing from */
   best: SolutionReport | null
@@ -42,6 +42,14 @@ const price = computed(() => towers.value.reduce(
   (sum, t) => sum + (props.scenario?.towerTypes.find((x) => x.id === t.towerType)?.price ?? 0), 0))
 const budget = computed(() => (props.request.budget as number | undefined) ?? props.scenario?.budget ?? 0)
 const maxTowers = computed(() => (props.request.maxTowers as number | undefined) ?? props.scenario?.maxTowers ?? 0)
+/** U1: tower types placed above their limit in the form (type → "count / max"). */
+const overLimits = computed(() => {
+  const limits = (props.request.towerLimits ?? {}) as Record<string, number>
+  const count: Record<string, number> = {}
+  for (const t of towers.value) count[t.towerType] = (count[t.towerType] ?? 0) + 1
+  return Object.entries(count).filter(([type, n]) => type in limits && n > limits[type])
+    .map(([type, n]) => `${type} ${n} / ${limits[type]}`)
+})
 
 /** Cycles the cell: empty → first type → … → last type → empty. */
 function cycle(cell: BuildableCell) {
@@ -63,9 +71,28 @@ function fromBest() {
   simulation.value = null
 }
 
+/** P1-I2: the layout as one entry of benchmarks/p1/manual-layouts.json (schema td-manual/1). */
+const copied = ref<string | null>(null)
+function manualEntry(): string {
+  const { scenarioId, budget, maxTowers, towerLimits } = props.request
+  const entry: Record<string, unknown> = { scenario: scenarioId, author: '', towers: towers.value.map((t) => t.optionId) }
+  if (budget != null) entry.budget = budget
+  if (maxTowers != null) entry.maxTowers = maxTowers
+  if (towerLimits) entry.towerLimits = towerLimits
+  return JSON.stringify(entry)
+}
+async function copyLayout() {
+  copied.value = manualEntry()
+  try {
+    await navigator.clipboard?.writeText(copied.value)
+  } catch {
+    // clipboard not allowed (e.g. plain http): the text stays visible below to copy by hand
+  }
+}
+
 function body(): Record<string, unknown> {
-  const { scenarioId, weights, budget, maxTowers, targeting } = props.request
-  return { scenarioId, weights, budget, maxTowers, targeting, towers: towers.value.map((t) => t.optionId) }
+  const { scenarioId, weights, budget, maxTowers, towerLimits } = props.request
+  return { scenarioId, weights, budget, maxTowers, towerLimits, towers: towers.value.map((t) => t.optionId) }
 }
 
 async function evaluate() {
@@ -81,12 +108,18 @@ async function evaluate() {
   }
 }
 
+/** budget / maxTowers / towerLimits of the form, as for /api/simulate (replay of the manual layout). */
+const manualOverrides = computed(() => {
+  const { budget, maxTowers, towerLimits } = props.request
+  return { budget, maxTowers, towerLimits }
+})
+
 async function simulate() {
   simulating.value = true
   error.value = null
   try {
-    const { scenarioId, budget, maxTowers, targeting } = props.request
-    simulation.value = await api.simulate({ scenarioId, budget, maxTowers, targeting,
+    const { scenarioId, budget, maxTowers, towerLimits } = props.request
+    simulation.value = await api.simulate({ scenarioId, budget, maxTowers, towerLimits,
       towers: towers.value.map((t) => t.optionId) })
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
@@ -104,7 +137,8 @@ async function simulate() {
       <MapView :scenario="scenario" :towers="towers" editable @cell-click="cycle" />
       <p class="status" data-test="manual-status">
         {{ towers.length }} / {{ maxTowers }} torņi, cena {{ price }} / {{ budget }}
-        <span v-if="towers.length > maxTowers || price > budget" class="bad"> — pārsniegts ierobežojums
+        <span v-if="towers.length > maxTowers || price > budget || overLimits.length" class="bad"> — pārsniegts
+          ierobežojums<template v-if="overLimits.length"> (torņu limiti: {{ overLimits.join(', ') }})</template>
           (novērtējums parādīs hard pārkāpumus)</span>
       </p>
       <div class="actions">
@@ -113,10 +147,15 @@ async function simulate() {
         <button type="button" :disabled="!best || best.scenarioId !== scenario.id" @click="fromBest">
           Ņemt optimizētāja risinājumu</button>
         <button type="button" :disabled="towers.length === 0" @click="layout = {}; evaluation = null">Notīrīt</button>
+        <button type="button" :disabled="towers.length === 0" data-test="copy-layout" @click="copyLayout">
+          Kopēt izkārtojumu</button>
       </div>
+      <p v-if="copied" class="hint" data-test="copied">Ieraksts failam benchmarks/p1/manual-layouts.json (P1-I2
+        salīdzinājumam ar Timefold); ieraksti autoru: <code>{{ copied }}</code></p>
       <p v-if="error" class="error" data-test="manual-error">{{ error }}</p>
     </template>
   </section>
   <ResultPanel v-if="evaluation" title="Manuālā izkārtojuma novērtējums" :report="evaluation.report"
-               :analysis="evaluation" :simulation="simulation" :simulating="simulating" @simulate="simulate" />
+               :analysis="evaluation" :simulation="simulation" :simulating="simulating" :scenario="scenario"
+               :show-map="false" :overrides="manualOverrides" @simulate="simulate" />
 </template>

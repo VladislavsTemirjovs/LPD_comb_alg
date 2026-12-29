@@ -1,4 +1,4 @@
-# Benchmark results (D2–D6, 2026-12-28)
+# Benchmark results (D2–D6, P1; 2026-12-28 … 2026-12-29)
 
 Dataset `datasets/d1` (generator `d1-gen-2`): 5 size classes × 5 seeds — seeds 1–2 train, 3 validation, 4–5 test.
 Rules `r1-0.2`. Machine: Intel i5-1335U (2P + 8E cores), 16 GB RAM, Windows 11, OpenJDK 21.0.13, Timefold Solver
@@ -130,7 +130,53 @@ with bootstrap confidence intervals, chosen on validation maps and confirmed on 
 evidence (S6, S7) get weight 0; criterion-only weighting methods (CRITIC, entropy) are measurably worse. The gain over
 equal weights is about one wave (≈ 2 %) and is consistent on S, XL and most L maps, but not large.
 
-## 5. Findings and limitations
+## 5. Local search move sets (P1-N1, P1-N2)
+
+Test2 (25 maps, seeds 11–15), Tabu Search, CH start, PROFILE_REG, 5 seeds, equal number of evaluated moves per class
+(as D6d: XS 250 000, S 850 000, M 1 100 000, L/XL 1 500 000). Only the local search neighbourhood differs
+(`--neighborhoods`, `solver/Neighborhood.java`):
+
+- FULL: change, double change, SynergyMove (the shipped `solverConfig.xml`);
+- NO_SYNERGY: change and double change, without SynergyMove;
+- NEARBY: FULL plus NearbyMove (a built tower moves to a cell within Chebyshev distance 2, any type);
+- CHANGE_ONLY: single change moves only.
+
+| class | FULL waves | CHANGE_ONLY | NEARBY | NO_SYNERGY | FULL soft | CHANGE_ONLY | NEARBY | NO_SYNERGY |
+|---|---|---|---|---|---|---|---|---|
+| XS | 32.60 | 33.32 | 32.60 | 32.60 | 710 855 | 659 156 | 710 855 | 710 855 |
+| S | 38.60 | 35.20 | 38.60 | 38.60 | 648 131 | 539 304 | 648 131 | 648 131 |
+| M | 50.00 | 50.00 | 50.00 | 50.00 | 571 277 | 497 346 | 570 309 | 571 105 |
+| L | 47.28 | 47.36 | 46.60 | 48.72 | 590 610 | 547 437 | 591 137 | 591 142 |
+| XL | 49.88 | 46.80 | 50.00 | 50.00 | 433 452 | 395 569 | 434 239 | 434 605 |
+| all | 43.67 | 42.54 | 43.56 | 43.98 | 590 865 | 527 762 | 590 934 | 591 167 |
+
+Paired against FULL (125 instance × seed pairs; Wilcoxon two-sided, Holm over the three move sets, 95 % cluster
+bootstrap CI over maps). Friedman over the four sets: waves p = 7.7e-8, soft p = 1.0e-47.
+
+| move set | waves d [CI] | better/worse/tie | p (Holm) | soft d [CI] | better/worse/tie | p (Holm) |
+|---|---|---|---|---|---|---|
+| CHANGE_ONLY | −1.14 [−2.26, −0.15] | 17/45/63 | 4.2e-5 | −63 103 [−78 789, −45 700] | 5/105/15 | 4.4e-19 |
+| NEARBY | −0.11 [−0.41, +0.07] | 1/1/123 | 1 | +69 [−550, +599] | 39/12/74 | 0.0036 |
+| NO_SYNERGY | +0.31 [−0.05, +0.96] | 4/2/119 | 0.38 | +302 [−121, +789] | 36/14/75 | 0.0053 |
+
+Mean evaluated moves per second: FULL 31 916, CHANGE_ONLY 68 156, NEARBY 19 836, NO_SYNERGY 20 765 (runs shared the
+CPU with 8 threads and other jobs, so these speeds are indicative only; the comparison itself is move-controlled).
+Reproducibility: the 125 FULL runs are identical (soft, waves, layout) to the PROFILE_REG rows of D6d.
+
+Findings:
+- The double change move is essential: without it (CHANGE_ONLY) the soft score is 10.7 % lower and the battle
+  1.1 waves worse. On XS alone CHANGE_ONLY battles better (33.3 vs 32.6) despite a lower soft score — another case
+  of soft score and battle disagreeing on small maps.
+- SynergyMove (P1-N2) does not help at an equal move budget: without it the soft score is slightly higher (36/14
+  pairs, median effect significant, mean CI includes 0) and the battle not worse. The battle differences come almost
+  only from d1-l-s12, the map where PROFILE_REG can leave route 3 uncovered (D6d): 4 of its 5 seeds change. SynergyMove
+  stays in the shipped configuration (decision B8-4) until a decision is taken; the result is reported as negative.
+- NearbyMove (P1-N1) adds nothing measurable: soft +69 (39/12 pairs, significant median, CI includes 0), battle
+  unchanged, and it slows move evaluation. Not proposed for the default configuration.
+- Layouts differ between move sets in 120 of 125 pairs while the battle result is equal in 119–123: the battle is
+  insensitive to the small soft-score differences that separate the neighbourhoods.
+
+## 6. Findings and limitations
 
 - Local search always improves the construction heuristic substantially; XS is solved exactly.
 - No single algorithm is best for all sizes (Tabu Search ≤ M, Simulated Annealing ≥ L).

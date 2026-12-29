@@ -1,0 +1,5 @@
+{
+  "schema": "td-manual/1",
+  "readme": "P1-I2: layouts placed by people in the UI (manual tab -> 'Kopēt izkārtojumu'). scenario = a file path relative to this file or a built-in scenario id. Fill in, then run ManualComparison (benchmarks/README.md). Do not add invented layouts.",
+  "layouts": []
+}

@@ -23,7 +23,7 @@ const settings = ref<SolveSettings>({
   algorithm: 'LATE_ACCEPTANCE',
   budget: null,
   maxTowers: null,
-  targeting: {},
+  towerLimits: {},
   spentLimitSeconds: 30,
   unimprovedSpentLimitSeconds: 5,
   fullPairs: false,
@@ -39,6 +39,8 @@ const simulating = ref(false)
 const error = ref<string | null>(null)
 const errorDetails = ref<string[]>([])
 let lastRequest: Record<string, unknown> = {}
+/** Overrides of the job whose result is shown, for the replay of its simulation. */
+const simOverrides = ref<Record<string, unknown>>({})
 let timer: ReturnType<typeof setTimeout> | undefined
 let seenUpdates = -1
 
@@ -58,7 +60,7 @@ async function selectScenario(id: string) {
       scenarioId: id,
       budget: s?.budget ?? null,
       maxTowers: s?.maxTowers ?? null,
-      targeting: { ...(s?.targeting ?? {}) },
+      towerLimits: Object.fromEntries((s?.towerTypes ?? []).map((t) => [t.id, { use: true, max: null }])),
     }
     if (!s?.rules && settings.value.weights !== 'S1') settings.value.weights = 'S1'
   } catch (e) {
@@ -120,10 +122,11 @@ async function simulate() {
   if (!report.value) return
   simulating.value = true
   try {
+    simOverrides.value = overridesOf(lastRequest)
     simulation.value = await api.simulate({
       scenarioId: report.value.scenarioId,
       towers: report.value.towers.map((t) => t.optionId),
-      ...overridesOf(lastRequest),
+      ...simOverrides.value,
     })
   } catch (e) {
     showError(e)
@@ -166,7 +169,7 @@ onUnmounted(() => clearTimeout(timer))
                 data-test="tab-manual" @click="tab = 'manual'">Manuāla izvietošana</button>
       </nav>
       <ResultPanel v-if="tab === 'optimize'" :report="report" :simulation="simulation" :simulating="simulating"
-                   :scenario="scenario" :analysis="analysis" @simulate="simulate" />
+                   :scenario="scenario" :analysis="analysis" :overrides="simOverrides" @simulate="simulate" />
       <ManualPanel v-else :scenario="scenario" :request="formRequest" :best="report" />
     </div>
   </main>

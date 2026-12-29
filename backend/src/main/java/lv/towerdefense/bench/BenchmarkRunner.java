@@ -16,6 +16,7 @@ import lv.towerdefense.simulation.BattleResult;
 import lv.towerdefense.simulation.BattleSimulator;
 import lv.towerdefense.solver.Algorithm;
 import lv.towerdefense.solver.DefensePlanFactory;
+import lv.towerdefense.solver.Neighborhood;
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -48,7 +49,9 @@ import java.util.stream.Collectors;
  * --inits CH,GREEDY,RANDOM --seeds 0,1,2,3,4 --weights PROFILE_S1_S8 --tag name files...}. A weight vector may be
  * given inline as {@code S1=3,S2=1,...} with {@code --weights}; several vectors are separated by {@code |} or listed one
  * per line in {@code --weights-file} (D3 candidates). {@code --threads n} runs move-limited runs in parallel (refused
- * for wall-time control). Rows are appended, so runs can be resumed.
+ * for wall-time control). Rows are appended, so runs can be resumed. {@code --neighborhoods FULL,NO_SYNERGY,NEARBY,
+ * CHANGE_ONLY} (P1-N1/N2) repeats every run per local search move set; a run with a set other than FULL is tagged
+ * {@code <tag>/<set>}.
  */
 public final class BenchmarkRunner {
 
@@ -59,8 +62,13 @@ public final class BenchmarkRunner {
     private BenchmarkRunner() {
     }
 
+    /** One configuration; {@code neighborhood} is the local search move set (P1-N1/N2, default FULL). */
     public record Run(String tag, String weightsName, EvaluationWeights weights, String control, long limit,
-                      String algorithm, String init, long seed) {
+                      String algorithm, String init, long seed, Neighborhood neighborhood) {
+        public Run(String tag, String weightsName, EvaluationWeights weights, String control, long limit,
+                   String algorithm, String init, long seed) {
+            this(tag, weightsName, weights, control, limit, algorithm, init, seed, Neighborhood.FULL);
+        }
     }
 
     public record Outcome(long initHard, long initSoft, long hard, long soft, long timeMs, long timeToBestMs,
@@ -77,6 +85,7 @@ public final class BenchmarkRunner {
         boolean initOnly = r.algorithm().equals("INIT_ONLY");
         SolverConfig config = (chOnly || initOnly ? Algorithm.LATE_ACCEPTANCE : Algorithm.valueOf(r.algorithm()))
                 .config(r.weights().mode()).withRandomSeed(r.seed());
+        r.neighborhood().apply(config);
         long initHard = 0, initSoft;
         switch (r.init()) {
             case "CH" -> initSoft = Long.MIN_VALUE;   // filled from the construction heuristic below
@@ -205,7 +214,9 @@ public final class BenchmarkRunner {
         if (threads > 1 && control.equals("time")) {
             throw new IllegalArgumentException("--threads > 1 only with --control moves (wall time must not share CPUs)");
         }
-        String tag = opt.getOrDefault("tag", "run");
+        String baseTag = opt.getOrDefault("tag", "run");
+        List<Neighborhood> neighborhoods = List.of(opt.getOrDefault("neighborhoods", "FULL").split(",")).stream()
+                .map(Neighborhood::parse).toList();
         Files.createDirectories(out.toAbsolutePath().getParent());
         java.util.Set<String> done = new java.util.HashSet<>();
         if (Files.exists(out)) {   // resume: skip rows already written
@@ -221,7 +232,9 @@ public final class BenchmarkRunner {
         List<Runnable> tasks = new ArrayList<>();
         try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(out, StandardCharsets.UTF_8,
                 StandardOpenOption.APPEND))) {
+            for (Neighborhood nb : neighborhoods) {
             for (String weightsName : weightSpecs) {
+                String tag = nb == Neighborhood.FULL ? baseTag : baseTag + "/" + nb;
                 EvaluationWeights weights = weights(weightsName);
                 for (Path f : files) {
                     Scenario s = InstanceProfiler.load(f);
@@ -236,7 +249,7 @@ public final class BenchmarkRunner {
                                     && init.equals("GREEDY"));
                             for (long seed : deterministic ? List.of(0L) : seeds) {
                                 Run r = new Run(tag, weightsName.replace(',', ';'), weights, control, limit, alg,
-                                        init, seed);
+                                        init, seed, nb);
                                 String key = String.join("|", tag, s.id(), r.weightsName(), control,
                                         Long.toString(limit), alg, init, Long.toString(seed));
                                 if (done.contains(key)) {
@@ -256,6 +269,7 @@ public final class BenchmarkRunner {
                         }
                     }
                 }
+            }
             }
             if (threads <= 1) {
                 tasks.forEach(Runnable::run);

@@ -142,7 +142,7 @@ public final class EvaluationWeights {
 
     /**
      * A named normalised weight set: a code preset ({@link #presets()}) or a versioned profile of
-     * {@link WeightProfiles} (PROFILE_S1_S3 … PROFILE_S1_S8).
+     * {@link WeightProfiles} (PROFILE_S1_S3 … PROFILE_S1_S8 of weights w1, PROFILE_REG of w2).
      *
      * @throws IllegalArgumentException for an unknown name
      */
@@ -154,7 +154,7 @@ public final class EvaluationWeights {
         WeightProfiles profiles = WeightProfiles.get();
         w = profiles.profiles().get(name);
         if (w != null) {
-            return new EvaluationWeights(w, Mode.NORMALIZED, null, name, profiles.version());
+            return new EvaluationWeights(w, Mode.NORMALIZED, null, name, profiles.versionOf(name));
         }
         throw new IllegalArgumentException("unknown weight preset '" + name + "', known: " + presetNames());
     }

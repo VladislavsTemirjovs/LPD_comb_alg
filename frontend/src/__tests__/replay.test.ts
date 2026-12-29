@@ -1,0 +1,131 @@
+// P1-I3 — replay reconstruction from the event log (no physics in the frontend).
+import { describe, expect, it } from 'vitest'
+import { arcAt, buildReplay, frameAt, pointAt, project, routePath, SHOT_VISIBLE, type ReplayDoc, type ReplayEvent } from '../replay'
+
+// an L-shaped route: (0,0) → (4,0) → (4,3); length 7
+const ROUTE = { id: 'r1', cells: [0, 1, 2, 3, 4].map((x) => ({ x, y: 0 })).concat([1, 2, 3].map((y) => ({ x: 4, y }))) }
+
+function ev(time: number, type: ReplayEvent['type'], extra: Partial<ReplayEvent> = {}): ReplayEvent {
+  return {
+    tick: Math.round(time / 0.05), time, type, wave: 7, enemyId: null, enemyType: null, routeId: null, towerId: null,
+    x: null, y: null, value: 0, ...extra,
+  }
+}
+const enemy = (id: number, type = 'normal') => ({ enemyId: id, enemyType: type, routeId: 'r1' })
+
+function doc(events: ReplayEvent[]): ReplayDoc {
+  return {
+    schema: 'td-replay/1', scenarioId: 'xs', tickSeconds: 0.05, baseHp: 100, mode: 'INDEPENDENT_WAVE', waves: [7],
+    towers: [{ id: 'c2-1/archer', type: 'archer', x: 2, y: 1, range: 2, targeting: 'FIRST' }],
+    routes: [ROUTE], events, eventChecksum: 'x',
+  }
+}
+
+describe('route geometry', () => {
+  const p = routePath(ROUTE)
+  it('measures arc length along the polyline and maps it back', () => {
+    expect(p.length).toBe(7)
+    expect(pointAt(p, 2.5)).toEqual({ x: 2.5, y: 0 })
+    expect(pointAt(p, 5.5)).toEqual({ x: 4, y: 1.5 })
+    expect(pointAt(p, -1)).toEqual({ x: 0, y: 0 })
+    expect(pointAt(p, 99)).toEqual({ x: 4, y: 3 })
+  })
+  it('projects forward only, so a point is never matched to an earlier part of the route', () => {
+    expect(project(p, { x: 4, y: 2 })).toBeCloseTo(6)
+    expect(project(p, { x: 2, y: 0 }, 3)).toBeCloseTo(3)   // behind sMin: clamped, never walks back
+    expect(project(p, { x: 3.9, y: 0.4 })).toBeGreaterThan(3.8)
+  })
+})
+
+describe('buildReplay / frameAt', () => {
+  const events = [
+    ev(0, 'WAVE_START'),
+    ev(0, 'SPAWN', { ...enemy(1), x: 0, y: 0, value: 100 }),
+    ev(1, 'SPAWN', { ...enemy(2, 'fast'), x: 0, y: 0, value: 50 }),
+    ev(2, 'SHOT', { ...enemy(1), towerId: 'c2-1/archer', x: 2, y: 0 }),
+    ev(2.2, 'HIT', { ...enemy(1), towerId: 'c2-1/archer', x: 2.2, y: 0, value: 40 }),
+    ev(2.5, 'SLOW', { ...enemy(2, 'fast'), towerId: 'c2-1/ice', x: 1.5, y: 0, value: 0.5 }),
+    ev(3, 'HIT', { ...enemy(1), towerId: 'c2-1/archer', x: 3, y: 0, value: 60 }),
+    ev(3, 'DEATH', { ...enemy(1), towerId: 'c2-1/archer', x: 3, y: 0 }),
+    ev(6, 'LEAK', { ...enemy(2, 'fast'), x: 4, y: 3, value: 95 }),
+    ev(6, 'WAVE_END', { value: 95 }),
+  ]
+  const r = buildReplay(doc(events))
+
+  it('builds one track per enemy with fate, hp and samples', () => {
+    expect(r.tracks.map((t) => [t.id, t.type, t.maxHp, t.fate, t.end])).toEqual([
+      [1, 'normal', 100, 'DEATH', 3], [2, 'fast', 50, 'LEAK', 6]])
+    expect(r.tracks[0].hp.map((h) => h.hp)).toEqual([100, 60, 0])
+    expect(r.tracks[1].samples.at(-1)).toEqual({ t: 6, s: 7 })   // a leak ends at the base
+    expect(r.duration).toBeCloseTo(6.05)
+  })
+
+  it('interpolates position along the route between known samples', () => {
+    expect(arcAt(r.tracks[0], 1)).toBeCloseTo(1)      // 0 at t=0, 2 at t=2
+    const f = frameAt(r, 4.5)
+    const e2 = f.enemies.find((e) => e.id === 2)!
+    // samples of enemy 2: (1, 0), (2.5, 1.5), (6, 7) → at 4.5: 1.5 + 2/3.5 * 5.5
+    const s = 1.5 + (2 / 3.5) * 5.5
+    expect(e2.x).toBeCloseTo(4)
+    expect(e2.y).toBeCloseTo(s - 4)
+  })
+
+  it('counts spawned, killed, leaked and tracks base HP over time', () => {
+    expect(frameAt(r, 0.5)).toMatchObject({ spawned: 1, killed: 0, leaked: 0, baseHp: 100 })
+    expect(frameAt(r, 2.6).enemies.map((e) => [e.id, e.hpFraction, e.slowed])).toEqual([[1, 0.6, false], [2, 1, true]])
+    expect(frameAt(r, 3).enemies.map((e) => e.id)).toEqual([2])
+    expect(frameAt(r, 3.6).enemies.find((e) => e.id === 2)!.slowed).toBe(false)
+    expect(frameAt(r, 6.01)).toMatchObject({ spawned: 2, killed: 1, leaked: 1, baseHp: 95, enemies: [] })
+  })
+
+  it('shows a shot only for a short moment', () => {
+    expect(frameAt(r, 2).shots).toHaveLength(1)
+    expect(frameAt(r, 2 + SHOT_VISIBLE + 0.01).shots).toHaveLength(0)
+    expect(frameAt(r, 1.9).shots).toHaveLength(0)
+  })
+})
+
+describe('ReplayPanel', () => {
+  it('asks the server for one wave with events and plays it back with pause, speed and scrubbing', async () => {
+    const { flushPromises, mount } = await import('@vue/test-utils')
+    const { vi } = await import('vitest')
+    const ReplayPanel = (await import('../components/ReplayPanel.vue')).default
+    const replayDoc = doc([
+      ev(0, 'SPAWN', { ...enemy(1), x: 0, y: 0, value: 100 }),
+      ev(2, 'SHOT', { ...enemy(1), towerId: 'c2-1/archer', x: 2, y: 0 }),
+      ev(3, 'DEATH', { ...enemy(1), towerId: 'c2-1/archer', x: 3, y: 0 }),
+    ])
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      scenarioId: 'xs', towers: ['c2-1/archer'], result: {}, representativeWaves: [], replay: replayDoc,
+    }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    vi.stubGlobal('cancelAnimationFrame', () => undefined)
+    const scenario = {
+      id: 'xs', name: 'XS', map: { width: 5, height: 4, obstacles: [], routes: [ROUTE],
+        buildableCells: [{ id: 'c2-1', x: 2, y: 1 }] },
+      towerTypes: [{ id: 'archer', name: 'Archer', price: 50, range: 2 }],
+      budget: 100, maxTowers: 1, targeting: { archer: 'FIRST' as const }, rules: { version: 'r' },
+    }
+    const towers = [{ optionId: 'c2-1/archer', cellId: 'c2-1', x: 2, y: 1, towerType: 'archer', range: 2 }]
+    const w = mount(ReplayPanel, { props: { scenario, towers, request: { scenarioId: 'xs', towers: ['c2-1/archer'],
+      budget: 100 }, defaultWave: 7 } })
+    expect((w.find('[data-test="replay-wave"]').element as HTMLInputElement).value).toBe('7')
+    await w.find('[data-test="replay-load"]').trigger('click')
+    await flushPromises()
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual(
+      { scenarioId: 'xs', towers: ['c2-1/archer'], budget: 100, wave: 7, events: true })
+    expect(w.find('[data-test="replay-hud"]').text()).toContain('parādījušies 1 / 1')
+    expect(w.find('[data-test="replay-toggle"]').text()).toBe('Pauze')
+    await w.find('[data-test="replay-toggle"]').trigger('click')
+    expect(w.find('[data-test="replay-toggle"]').text()).toBe('Turpināt')
+    await w.find('[data-test="replay-scrub"]').setValue('2')
+    expect(w.findAll('[data-enemy]')).toHaveLength(1)
+    expect(w.findAll('.shot')).toHaveLength(1)
+    await w.find('[data-test="replay-scrub"]').setValue('3')
+    expect(w.findAll('[data-enemy]')).toHaveLength(0)
+    expect(w.find('[data-test="replay-hud"]').text()).toContain('nogalināti 1')
+    await w.find('[data-test="replay-speed"]').setValue('8')
+    vi.unstubAllGlobals()
+  })
+})

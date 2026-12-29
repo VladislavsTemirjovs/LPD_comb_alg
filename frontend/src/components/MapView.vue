@@ -91,6 +91,8 @@ function tooltipStyle(t: PlacedTower) {
                   class="tower-dot" />
           <text :x="c(t.x)" :y="c(t.y) + 4.5" class="tower-letter">{{ typeLetter(t.towerType) }}</text>
         </g>
+        <!-- P1-I3: battle replay layer (enemies, shots) drawn by the parent in map units -->
+        <slot name="overlay" :c="c" :s="S" />
       </svg>
       <div v-if="hoveredTower" class="tooltip" :style="tooltipStyle(hoveredTower)" data-test="tooltip">
         <strong>{{ hoveredTower.towerType }}</strong> {{ hoveredTower.cellId }}

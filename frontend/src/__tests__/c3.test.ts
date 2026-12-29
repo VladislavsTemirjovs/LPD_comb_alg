@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { buildSolveRequest, overridesOf, type Scenario, type SolutionReport, type SolveSettings } from '../api'
+import { reactive } from 'vue'
+import { buildSolveRequest, overridesOf, towerLimitsOf, type Scenario, type SolutionReport, type SolveSettings } from '../api'
 import SettingsPanel from '../components/SettingsPanel.vue'
 import ResultPanel from '../components/ResultPanel.vue'
 
@@ -24,7 +25,7 @@ const settings = (over: Partial<SolveSettings> = {}): SolveSettings => ({
   algorithm: 'LATE_ACCEPTANCE',
   budget: 300,
   maxTowers: 4,
-  targeting: { archer: 'FIRST', cannon: 'FIRST' },
+  towerLimits: { archer: { use: true, max: null }, cannon: { use: true, max: null } },
   spentLimitSeconds: 30,
   unimprovedSpentLimitSeconds: 5,
   fullPairs: false,
@@ -39,36 +40,51 @@ describe('buildSolveRequest', () => {
     })
   })
 
-  it('sends budget, tower count, changed targeting and full pairs as overrides', () => {
+  it('sends budget, tower count, tower limits and full pairs as overrides, never targeting', () => {
     const body = buildSolveRequest(settings({
-      budget: 150, maxTowers: 3, targeting: { archer: 'FIRST', cannon: 'STRONGEST' }, fullPairs: true,
-      algorithm: 'TABU_SEARCH',
+      budget: 150, maxTowers: 3, fullPairs: true, algorithm: 'TABU_SEARCH',
+      towerLimits: { archer: { use: true, max: 2 }, cannon: { use: false, max: 3 } },
     }), scenario)
-    expect(body).toMatchObject({ budget: 150, maxTowers: 3, targeting: { cannon: 'STRONGEST' }, fullPairs: true,
+    expect(body).toMatchObject({ budget: 150, maxTowers: 3, towerLimits: { archer: 2, cannon: 0 }, fullPairs: true,
       algorithm: 'TABU_SEARCH' })
-    expect(body.targeting).not.toHaveProperty('archer')
-    expect(overridesOf(body)).toEqual({ budget: 150, maxTowers: 3, targeting: { cannon: 'STRONGEST' } })
+    expect(body).not.toHaveProperty('targeting')
+    expect(overridesOf(body)).toEqual({ budget: 150, maxTowers: 3, towerLimits: { archer: 2, cannon: 0 } })
+  })
+
+  it('maps the tower choice to API limits: unused = 0, empty max = no limit', () => {
+    expect(towerLimitsOf({ a: { use: true, max: null }, b: { use: true, max: '' as unknown as number } })).toBeNull()
+    expect(towerLimitsOf({ a: { use: false, max: null }, b: { use: true, max: 1.7 } })).toEqual({ a: 0, b: 1 })
   })
 })
 
 describe('SettingsPanel', () => {
   const mountPanel = (running = false) => mount(SettingsPanel, {
     props: {
-      modelValue: settings(),
+      modelValue: reactive(settings()),
       scenarios: [{ id: 'xs-8x8', name: 'XS', width: 8, height: 8, routes: 1, buildableCells: 41, towerTypes: 2,
         budget: 300, maxTowers: 4, rules: 'r1-0.2' }],
       weights: [{ name: 'PROFILE_S1_S8', weightsVersion: 'w1', mode: 'NORMALIZED' as const,
-        weights: { S1_COVERAGE: 1, S8_SYNERGY: 1 } }],
+        weights: { S1_COVERAGE: 1, S8_SYNERGY: 1 } },
+      { name: 'PROFILE_S1_S3', weightsVersion: 'w1', mode: 'NORMALIZED' as const, weights: { S1_COVERAGE: 1 } },
+      { name: 'PROFILE_REG', weightsVersion: 'w2', mode: 'NORMALIZED' as const, weights: { S1_COVERAGE: 14 } }],
       algorithms: ['LATE_ACCEPTANCE', 'HILL_CLIMBING', 'TABU_SEARCH', 'SIMULATED_ANNEALING'],
       scenario,
       running,
     },
   })
 
-  it('shows one targeting choice per tower type and all algorithms', () => {
+  it('offers only equal and calibrated weights, a tower choice per type, no targeting, all algorithms', async () => {
     const w = mountPanel()
-    expect(w.find('[data-test=targeting-archer]').exists()).toBe(true)
-    expect(w.find('[data-test=targeting-cannon]').exists()).toBe(true)
+    expect(w.findAll('[data-test=weights] option').map((o) => o.attributes('value')))
+      .toEqual(['PROFILE_S1_S8', 'PROFILE_REG'])
+    expect(w.find('[data-test^=targeting]').exists()).toBe(false)
+    expect(w.find('[data-test=use-archer]').exists()).toBe(true)
+    expect(w.find('[data-test=max-cannon]').exists()).toBe(true)
+    await w.find('[data-test=use-cannon]').setValue(false)
+    expect((w.find('[data-test=max-cannon]').element as HTMLInputElement).disabled).toBe(true)
+    await w.find('[data-test=use-archer]').setValue(false)
+    expect(w.find('[data-test=no-types]').exists()).toBe(true)
+    expect(w.find('[data-test=start]').attributes('disabled')).toBeDefined()
     expect(w.findAll('[data-test=algorithm] option').map((o) => o.text()))
       .toEqual(['Late Acceptance', 'Hill Climbing', 'Tabu Search', 'Simulated Annealing'])
     expect(w.text()).toContain('S1·1 + S8·1')

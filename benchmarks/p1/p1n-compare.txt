@@ -1,0 +1,33 @@
+complete pairs: 125 (instances x seeds), move sets: FULL, CHANGE_ONLY, NEARBY, NO_SYNERGY
+
+mean waves per class
+class             FULL   CHANGE_ONLY        NEARBY    NO_SYNERGY
+xs               32.60         33.32         32.60         32.60
+s                38.60         35.20         38.60         38.60
+m                50.00         50.00         50.00         50.00
+l                47.28         47.36         46.60         48.72
+xl               49.88         46.80         50.00         50.00
+all              43.67         42.54         43.56         43.98
+
+mean soft per class
+class             FULL   CHANGE_ONLY        NEARBY    NO_SYNERGY
+xs           710855.40     659156.28     710855.40     710855.40
+s            648130.80     539304.24     648130.80     648130.80
+m            571277.32     497345.76     570309.44     571104.64
+l            590610.04     547436.88     591136.64     591141.80
+xl           433451.76     395568.52     434239.08     434604.72
+all          590865.06     527762.34     590934.27     591167.47
+
+Friedman waves p = 7.71e-08, soft p = 1.04e-47
+
+waves: move set - FULL  mean d [95% bootstrap CI]  better/worse/tie  Wilcoxon p  Holm p
+  CHANGE_ONLY       -1.14 [-2.26, -0.15]  17/45/63  p=1.39e-05  Holm=4.18e-05
+  NEARBY            -0.11 [-0.41, +0.07]  1/1/123  p=1  Holm=1
+  NO_SYNERGY        +0.31 [-0.05, +0.96]  4/2/119  p=0.188  Holm=0.375
+
+soft: move set - FULL  mean d [95% bootstrap CI]  better/worse/tie  Wilcoxon p  Holm p
+  CHANGE_ONLY   -63102.73 [-78789.22, -45699.90]  5/105/15  p=1.46e-19  Holm=4.38e-19
+  NEARBY           +69.21 [-550.09, +598.98]  39/12/74  p=0.0018  Holm=0.0036
+  NO_SYNERGY      +302.41 [-120.67, +788.96]  36/14/75  p=0.00527  Holm=0.00527
+
+mean evaluated moves/s per move set: FULL 31916, CHANGE_ONLY 68156, NEARBY 19836, NO_SYNERGY 20765

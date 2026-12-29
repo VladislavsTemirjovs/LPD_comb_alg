@@ -138,4 +138,19 @@ describe('ManualPanel', () => {
     expect(w.find('[data-tower]').exists()).toBe(false)
     vi.unstubAllGlobals()
   })
+
+  it('copies the layout as an entry of the P1-I2 manual layouts file', async () => {
+    const w = mount(ManualPanel, { props: { scenario, request: { scenarioId: 't', weights: 'S1', budget: 120,
+      towerLimits: { cannon: 0 } }, best: null } })
+    expect((w.find('[data-test=copy-layout]').element as HTMLButtonElement).disabled).toBe(true)
+    await w.find('[data-cell=c0-0]').trigger('click')
+    await w.find('[data-test=copy-layout]').trigger('click')
+    await flushPromises()
+    const entry = JSON.parse(w.find('[data-test=copied] code').text())
+    expect(entry).toEqual({ scenario: 't', author: '', towers: ['c0-0/archer'], budget: 120,
+      towerLimits: { cannon: 0 } })
+    // a second click puts a cannon there: above its limit 0, shown before evaluating
+    await w.find('[data-tower="c0-0/archer"]').trigger('click')
+    expect(w.find('[data-test=manual-status]').text()).toContain('torņu limiti: cannon 1 / 0')
+  })
 })

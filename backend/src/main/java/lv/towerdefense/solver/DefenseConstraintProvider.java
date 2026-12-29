@@ -13,6 +13,7 @@ import lv.towerdefense.domain.EvaluationWeights;
 import lv.towerdefense.domain.RouteSample;
 import lv.towerdefense.domain.RouteSamples;
 import lv.towerdefense.domain.TowerPlacement;
+import lv.towerdefense.domain.TowerTypeLimits;
 
 /**
  * Score rules.
@@ -23,6 +24,9 @@ import lv.towerdefense.domain.TowerPlacement;
  *       of the two towers (the money spent on a tower that cannot physically exist).</li>
  *   <li>H2 {@value #BUDGET_OVERFLOW}: penalty = {@code max(0, totalPrice - budget)}; spending exactly the budget is
  *       feasible.</li>
+ *   <li>H4 {@value #TOWER_TYPE_LIMIT} (U1, the user's choice of tower types): for every tower type built more often
+ *       than its limit, penalty = (count − limit) × price of the type (the money spent on towers that are not
+ *       allowed). A limit of 0 forbids the type; without limits the rule has no matches.</li>
  * </ul>
  * Soft rules (maximised). Each match is rewarded {@link EvaluationWeights#points} of its raw value (raw mode:
  * weight × value; normalised mode: scaled by the fixed instance bound, see {@code ScoreBounds}); a rule with weight 0
@@ -56,6 +60,7 @@ public class DefenseConstraintProvider implements ConstraintProvider {
 
     public static final String TOWER_COLLISION = "Tower collision";
     public static final String BUDGET_OVERFLOW = "Budget overflow";
+    public static final String TOWER_TYPE_LIMIT = "Tower type limit";
     public static final String ROUTE_COVERAGE = "Route coverage (S1)";
     public static final String WEAKEST_ROUTE = "Weakest route coverage (S2)";
     public static final String ATTACK_ANGLE = "Attack angle (S3)";
@@ -71,6 +76,7 @@ public class DefenseConstraintProvider implements ConstraintProvider {
         return new Constraint[]{
                 towerCollision(factory),
                 budgetOverflow(factory),
+                towerTypeLimit(factory),
                 routeCoverage(factory),
                 weakestRoute(factory),
                 attackAngle(factory),
@@ -98,6 +104,18 @@ public class DefenseConstraintProvider implements ConstraintProvider {
                 .filter((spent, limits) -> spent > limits.budget())
                 .penalize(HardSoftScore.ONE_HARD, (spent, limits) -> spent - limits.budget())
                 .asConstraint(BUDGET_OVERFLOW);
+    }
+
+    Constraint towerTypeLimit(ConstraintFactory factory) {
+        return factory.forEach(TowerPlacement.class)
+                .filter(TowerPlacement::isActive)
+                .groupBy(p -> p.getOption().getType().id(), ConstraintCollectors.count(),
+                        ConstraintCollectors.sum(TowerPlacement::getPrice))
+                .join(TowerTypeLimits.class)
+                .filter((type, count, price, limits) -> count > limits.maxOf(type))
+                .penalize(HardSoftScore.ONE_HARD,
+                        (type, count, price, limits) -> (count - limits.maxOf(type)) * (price / count))
+                .asConstraint(TOWER_TYPE_LIMIT);
     }
 
     Constraint routeCoverage(ConstraintFactory factory) {

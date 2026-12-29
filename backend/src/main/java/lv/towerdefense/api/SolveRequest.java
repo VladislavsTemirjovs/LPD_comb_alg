@@ -19,15 +19,18 @@ import java.util.Map;
  * @param budget                     overrides the scenario's budget (C3), 0…1 000 000
  * @param maxTowers                  overrides the scenario's tower count (C3), 1…buildable cells
  * @param targeting                  per tower type target priority, merged over the scenario's (C3; never optimised)
+ * @param towerLimits                U1: tower type id → most towers of that type (0 = do not use); missing type =
+ *                                   unlimited; enforced as hard rule H4
  */
 public record SolveRequest(String scenarioId, JsonNode scenario, String weights, Integer spentLimitSeconds,
                            Integer unimprovedSpentLimitSeconds, Boolean fullPairs, String algorithm, Integer budget,
-                           Integer maxTowers, Map<String, TargetPriority> targeting) {
+                           Integer maxTowers, Map<String, TargetPriority> targeting,
+                           Map<String, Integer> towerLimits) {
 
     /** C1 form (no C3 settings). */
     public SolveRequest(String scenarioId, JsonNode scenario, String weights, Integer spentLimitSeconds,
                         Integer unimprovedSpentLimitSeconds, Boolean fullPairs) {
         this(scenarioId, scenario, weights, spentLimitSeconds, unimprovedSpentLimitSeconds, fullPairs, null, null,
-                null, null);
+                null, null, null);
     }
 }

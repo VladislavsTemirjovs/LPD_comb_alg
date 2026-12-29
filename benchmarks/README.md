@@ -12,6 +12,7 @@ Instances are in [`../datasets/d1`](../datasets/d1) (see its README).
 | `LayoutSampler` | D6: per instance random, solver and neighbour layouts with the normalised criteria f1…f8 and the battle result | CSV (`d6/d6-samples-*.csv`) |
 | `d6/calibrate.py` | D6: correlations, VIF, pairwise ranking regression with bootstrap CIs, CRITIC/entropy, leave-one-class-out (numpy, scipy) | `d6/calibration.json` |
 | `d6/compare.py` | D6: per-class means, Friedman, Wilcoxon + Holm, bootstrap CI against a baseline vector | stdout |
+| `ManualComparison` | P1-I2: manual layouts from `p1/manual-layouts.json` (copied in the UI) against Timefold TS runs and optionally the battle oracle, same instance and settings | CSV (`p1/p1i2-manual.csv`) + summary |
 | `ExactEnumerator` | exact static optimum of the soft score by full enumeration (XS only) and the battle of that optimum | CSV on stdout |
 
 ## Build the classpath once
@@ -57,6 +58,14 @@ $J lv.towerdefense.bench.BenchmarkRunner --out d6/d6d-test2.csv --control moves 
    --limit xs=250000,s=850000,m=1100000,l=1500000,xl=1500000 --algorithms TS --inits CH --seeds 0,1,2,3,4 \
    --threads 8 --weights-file d6/weights-d6d.txt --tag d6d ../datasets/d6/d1-*-s1[1-5].json
 python d6/compare.py --labels d6/labels-d6.txt --baseline S1-S8 d6/d6d-test2.csv
+
+# P1-N1/N2: local search move sets (FULL, without SynergyMove, + NearbyMove, single change only) on test2
+$J lv.towerdefense.bench.BenchmarkRunner --out p1/p1n-test2.csv --control moves \
+   --limit xs=250000,s=850000,m=1100000,l=1500000,xl=1500000 --algorithms TS --inits CH --seeds 0,1,2,3,4 \
+   --threads 8 --weights PROFILE_REG --neighborhoods FULL,NO_SYNERGY,NEARBY,CHANGE_ONLY --tag p1n ../datasets/d6/d1-*-s1[1-5].json
+
+# P1-I2: manual layouts (fill p1/manual-layouts.json from the UI first)
+$J lv.towerdefense.bench.ManualComparison --manual p1/manual-layouts.json --out p1/p1i2-manual.csv --oracle 8
 
 # exact optimum on the smallest class
 $J lv.towerdefense.bench.ExactEnumerator --weights PROFILE_S1_S8 ../datasets/d1/d1-xs-*.json

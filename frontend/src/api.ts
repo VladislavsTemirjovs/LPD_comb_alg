@@ -174,13 +174,37 @@ export interface SolveSettings {
   algorithm: string
   budget: number | null
   maxTowers: number | null
-  targeting: Record<string, TargetPriority>
+  /** U1: per tower type — used at all, and the most towers of it (null = no own limit). */
+  towerLimits: Record<string, TowerLimit>
   spentLimitSeconds: number
   unimprovedSpentLimitSeconds: number
   fullPairs: boolean
 }
 
-/** Settings → POST /api/jobs body; only targeting that differs from the scenario is sent. */
+/** U1 choice of one tower type in the form. */
+export interface TowerLimit { use: boolean; max: number | null }
+
+/** The weight profiles offered in the UI: equal weights and the D6 calibrated ones (others stay API-only). */
+export const WEIGHT_CHOICES: { name: string; label: string }[] = [
+  { name: 'PROFILE_S1_S8', label: 'Vienādi svari (S1–S8)' },
+  { name: 'PROFILE_REG', label: 'Kalibrētie svari (D6 regresija)' },
+]
+
+/** UI label of a weights name (the name itself for API-only presets). */
+export const weightLabel = (name: string | null | undefined): string =>
+  WEIGHT_CHOICES.find((c) => c.name === name)?.label ?? name ?? '–'
+
+/** Form choice → API towerLimits (type → max; 0 = not used); null when nothing is limited. */
+export function towerLimitsOf(limits: Record<string, TowerLimit>): Record<string, number> | null {
+  const out: Record<string, number> = {}
+  for (const [type, l] of Object.entries(limits)) {
+    if (!l.use) out[type] = 0
+    else if (l.max != null && Number.isFinite(l.max)) out[type] = Math.max(0, Math.floor(l.max))
+  }
+  return Object.keys(out).length ? out : null
+}
+
+/** Settings → POST /api/jobs body; only settings that differ from the scenario are sent. */
 export function buildSolveRequest(s: SolveSettings, scenario?: Scenario | null): Record<string, unknown> {
   const body: Record<string, unknown> = {
     scenarioId: s.scenarioId,
@@ -192,15 +216,15 @@ export function buildSolveRequest(s: SolveSettings, scenario?: Scenario | null):
   if (s.fullPairs) body.fullPairs = true
   if (s.budget != null && (!scenario || s.budget !== scenario.budget)) body.budget = s.budget
   if (s.maxTowers != null && (!scenario || s.maxTowers !== scenario.maxTowers)) body.maxTowers = s.maxTowers
-  const changed = Object.entries(s.targeting).filter(([type, p]) => !scenario || scenario.targeting[type] !== p)
-  if (changed.length > 0) body.targeting = Object.fromEntries(changed)
+  const limits = towerLimitsOf(s.towerLimits)
+  if (limits) body.towerLimits = limits
   return body
 }
 
 /** The overrides of a job's settings, reused for /api/evaluate and /api/simulate of its result. */
 export function overridesOf(body: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
-  for (const k of ['budget', 'maxTowers', 'targeting']) if (k in body) out[k] = body[k]
+  for (const k of ['budget', 'maxTowers', 'towerLimits']) if (k in body) out[k] = body[k]
   return out
 }
 

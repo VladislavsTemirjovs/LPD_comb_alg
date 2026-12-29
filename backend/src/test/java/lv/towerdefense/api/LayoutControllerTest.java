@@ -65,7 +65,9 @@ class LayoutControllerTest {
         mvc.perform(get("/api/weights")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].name", hasItem("PROFILE_S1_S8")))
                 .andExpect(jsonPath("$[?(@.name == 'PROFILE_S1_S3')].weights.S3_ANGLE").value(hasItem(1)))
-                .andExpect(jsonPath("$[?(@.name == 'PROFILE_S1_S3')].weightsVersion").value(hasItem("w1")));
+                .andExpect(jsonPath("$[?(@.name == 'PROFILE_S1_S3')].weightsVersion").value(hasItem("w1")))
+                .andExpect(jsonPath("$[?(@.name == 'PROFILE_REG')].weightsVersion").value(hasItem("w2")))
+                .andExpect(jsonPath("$[?(@.name == 'PROFILE_REG')].weights.S4_WAVE_25").value(hasItem(22)));
     }
 
     @Test
@@ -152,6 +154,40 @@ class LayoutControllerTest {
         mvc.perform(post("/api/simulate").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"scenarioId\": \"xs-8x8\", \"towers\": [], \"wave\": 51}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void towerLimitsAreAHardRuleInEvaluateJobsAndSimulate() throws Exception {
+        String two = "[\"c2-3/cannon\", \"c4-3/cannon\"]";
+        JsonNode ev = postJson("/api/evaluate", """
+                {"scenarioId": "xs-8x8", "weights": "PROFILE_S1_S8", "towers": %s, "towerLimits": {"cannon": 1}}"""
+                .formatted(two));
+        assertThat(ev.path("report").path("hardScore").asLong()).isNegative();
+        assertThat(ev.path("constraints").findValuesAsString("constraint")).contains("Tower type limit");
+        mvc.perform(post("/api/simulate").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"scenarioId": "xs-8x8", "towers": %s, "towerLimits": {"cannon": 1}}""".formatted(two)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(containsString("tower type limits")));
+        mvc.perform(post("/api/jobs").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"scenarioId": "xs-8x8", "towerLimits": {"laser": 1}}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(containsString("unknown tower type")));
+        String id = JSON.readTree(mvc.perform(post("/api/jobs").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"scenarioId\": \"xs-8x8\", \"weights\": \"PROFILE_S1_S8\", "
+                                + "\"spentLimitSeconds\": 2, \"towerLimits\": {\"cannon\": 0}}"))
+                .andExpect(status().isAccepted()).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8)).path("jobId").asString();
+        long end = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        String phase = "";
+        while (!phase.equals("DONE") && System.nanoTime() < end) {
+            Thread.sleep(100);
+            phase = JSON.readTree(mvc.perform(get("/api/jobs/" + id)).andReturn().getResponse()
+                    .getContentAsString(StandardCharsets.UTF_8)).path("phase").asString();
+        }
+        JsonNode best = JSON.readTree(mvc.perform(get("/api/jobs/" + id + "/solution")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
+        assertThat(best.path("feasible").asBoolean()).isTrue();
+        assertThat(best.path("towers").findValuesAsString("towerType")).isNotEmpty().doesNotContain("cannon");
     }
 
     @Test

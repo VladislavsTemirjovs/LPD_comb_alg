@@ -61,9 +61,12 @@ class WeightProfilesTest {
     @Test
     void profilesFileIsVersionedAndHoldsExactlyTheFourAblationProfiles() {
         WeightProfiles p = WeightProfiles.get();
-        assertThat(p.version()).isEqualTo("w1");
-        assertThat(p.status()).contains("PROPOSED");
-        assertThat(p.profiles()).containsOnlyKeys(EXPECTED.keySet());
+        assertThat(p.files()).extracting(WeightProfiles::version).containsExactly("w1", "w2");
+        WeightProfiles v1 = p.files().get(0);
+        assertThat(v1.status()).contains("PROPOSED");
+        assertThat(v1.profiles()).containsOnlyKeys(EXPECTED.keySet());
+        assertThat(p.profiles()).containsOnlyKeys(java.util.stream.Stream.concat(EXPECTED.keySet().stream(),
+                java.util.stream.Stream.of("PROFILE_REG")).toList());
         EXPECTED.forEach((name, crits) -> {
             EvaluationWeights w = EvaluationWeights.preset(name);
             assertThat(w.mode()).isEqualTo(EvaluationWeights.Mode.NORMALIZED);
@@ -80,6 +83,45 @@ class WeightProfilesTest {
         // the frozen code preset and the (so far equal) profile give the same weights
         assertThat(EvaluationWeights.preset("PROFILE_S1_S7").asMap())
                 .isEqualTo(EvaluationWeights.preset("EQUAL_S1_S7").asMap());
+    }
+
+    @Test
+    void regressionProfileOfD6IsAFileOfItsOwn() {
+        WeightProfiles p = WeightProfiles.get();
+        WeightProfiles v2 = p.files().get(1);
+        assertThat(v2.status()).contains("APPROVED").contains("D6-3");
+        assertThat(v2.profiles()).containsOnlyKeys("PROFILE_REG");
+        assertThat(p.versionOf("PROFILE_REG")).isEqualTo("w2");
+        assertThat(p.versionOf("PROFILE_S1_S8")).isEqualTo("w1");
+        assertThat(p.versionOf("NO_SUCH")).isNull();
+        EvaluationWeights reg = EvaluationWeights.preset("PROFILE_REG");
+        assertThat(reg.mode()).isEqualTo(EvaluationWeights.Mode.NORMALIZED);
+        assertThat(reg.weightsVersion()).isEqualTo("w2");
+        // D6b (EXP-34) point estimate x100, frozen before the test2 set was solved
+        Map<Criterion, Integer> expected = Map.of(Criterion.S1_COVERAGE, 14, Criterion.S2_WEAKEST_ROUTE, 7,
+                Criterion.S3_ANGLE, 16, Criterion.S4_WAVE_25, 22, Criterion.S5_WAVE_50, 21,
+                Criterion.S8_SYNERGY, 20);
+        for (Criterion c : Criterion.values()) {
+            assertThat(reg.weight(c)).as(c.name()).isEqualTo(expected.getOrDefault(c, 0));
+        }
+        assertThat(EvaluationWeights.presetNames()).contains("PROFILE_REG");
+        SolutionReport r = SolutionReport.from(DefensePlanFactory.fromScenario(xs, reg));
+        assertThat(r.weightPreset()).isEqualTo("PROFILE_REG");
+        assertThat(r.weightsVersion()).isEqualTo("w2");
+        assertThat(r.normalizationVersion()).isEqualTo("N1");
+    }
+
+    @Test
+    void aProfileNameMayBeDefinedInOneFileOnly() {
+        String a = """
+                {"schema": "td-weights/1", "version": "a", "normalization": "N1", "profiles": {"P": {"S1_COVERAGE": 2}}}""";
+        String b = a.replace("\"a\"", "\"b\"");
+        String c = b.replace("\"P\"", "\"Q\"");
+        assertThatThrownBy(() -> WeightProfiles.merge(List.of(WeightProfiles.parse(a), WeightProfiles.parse(b))))
+                .hasMessageContaining("P").hasMessageContaining("a").hasMessageContaining("b");
+        WeightProfiles m = WeightProfiles.merge(List.of(WeightProfiles.parse(a), WeightProfiles.parse(c)));
+        assertThat(m.versionOf("P")).isEqualTo("a");
+        assertThat(m.versionOf("Q")).isEqualTo("b");
     }
 
     @Test
@@ -128,7 +170,7 @@ class WeightProfilesTest {
     void explanationAndTimefoldAnalysisAgreePerCriterionForEveryProfile() {
         var manager = SolutionManager.<DefensePlan, HardSoftScore>create(SolverFactory.create(config(1)));
         Random rnd = new Random(11);
-        for (String name : EXPECTED.keySet()) {
+        for (String name : WeightProfiles.get().profiles().keySet()) {
             DefensePlan plan = DefensePlanFactory.fromScenario(xs, EvaluationWeights.preset(name));
             List<TowerOption> built = plan.getTowerOptions().stream().filter(o -> !o.isEmpty()).toList();
             for (int k = 0; k < 40; k++) {

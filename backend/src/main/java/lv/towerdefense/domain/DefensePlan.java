@@ -31,6 +31,10 @@ public class DefensePlan {
     @ProblemFactProperty
     private DefenseLimits limits;
 
+    /** U1: the user's tower type limits (H4); {@link TowerTypeLimits#NONE} = no limits. */
+    @ProblemFactProperty
+    private TowerTypeLimits typeLimits = TowerTypeLimits.NONE;
+
     /** Which soft criteria count and how much. */
     @ProblemFactProperty
     private EvaluationWeights weights;
@@ -97,6 +101,15 @@ public class DefensePlan {
 
     public DefenseLimits getLimits() {
         return limits;
+    }
+
+    public TowerTypeLimits getTypeLimits() {
+        return typeLimits;
+    }
+
+    /** Sets the tower type limits (before solving); {@code null} = no limits. */
+    public void setTypeLimits(TowerTypeLimits typeLimits) {
+        this.typeLimits = typeLimits == null ? TowerTypeLimits.NONE : typeLimits;
     }
 
     public EvaluationWeights getWeights() {

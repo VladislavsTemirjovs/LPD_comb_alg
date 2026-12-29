@@ -46,7 +46,8 @@ public class LayoutService {
      */
     public record LayoutRequest(String scenarioId, JsonNode scenario, String weights, List<String> towers,
                                 Integer budget, Integer maxTowers,
-                                Map<String, lv.towerdefense.domain.TargetPriority> targeting) {
+                                Map<String, lv.towerdefense.domain.TargetPriority> targeting,
+                                Map<String, Integer> towerLimits) {
     }
 
     /**
@@ -55,7 +56,8 @@ public class LayoutService {
      */
     public record SimulateRequest(String scenarioId, JsonNode scenario, List<String> towers, Integer wave,
                                   Boolean events, Integer budget, Integer maxTowers,
-                                  Map<String, lv.towerdefense.domain.TargetPriority> targeting) {
+                                  Map<String, lv.towerdefense.domain.TargetPriority> targeting,
+                                  Map<String, Integer> towerLimits) {
     }
 
     /** One match of a constraint: its score and the tower slots it is about ({@code slot=option}). */
@@ -103,6 +105,7 @@ public class LayoutService {
             throw new IllegalArgumentException("S8 needs game rules; scenario " + scenario.id() + " has none");
         }
         DefensePlan plan = DefensePlanFactory.fromScenario(scenario, weights, false);
+        plan.setTypeLimits(lv.towerdefense.domain.TowerTypeLimits.of(r.towerLimits(), scenario.towerTypes()));
         List<TowerOption> chosen = options(plan.getTowerOptions(), r.towers());
         if (chosen.size() > plan.getPlacements().size()) {
             throw new IllegalArgumentException(chosen.size() + " towers > maxTowers " + plan.getMaxTowers());
@@ -174,6 +177,10 @@ public class LayoutService {
         }
         if (price > scenario.budget()) {
             throw new IllegalArgumentException("price " + price + " > budget " + scenario.budget());
+        }
+        var typeLimits = lv.towerdefense.domain.TowerTypeLimits.of(r.towerLimits(), scenario.towerTypes());
+        if (typeLimits.excess(layout) > 0) {
+            throw new IllegalArgumentException("the layout exceeds the tower type limits " + typeLimits.maxByType());
         }
         BattleSimulator sim = new BattleSimulator(scenario, layout);
         boolean events = Boolean.TRUE.equals(r.events());

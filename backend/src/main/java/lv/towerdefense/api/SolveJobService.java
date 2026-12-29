@@ -63,6 +63,7 @@ public class SolveJobService implements DisposableBean {
         final int unimprovedSeconds;
         final Algorithm algorithm;
         final SolverManager<DefensePlan> manager;
+        volatile lv.towerdefense.domain.TowerTypeLimits typeLimits = lv.towerdefense.domain.TowerTypeLimits.NONE;
         final Instant createdAt = Instant.now();
         volatile String phase = "QUEUED";
         volatile DefensePlan best;
@@ -122,6 +123,7 @@ public class SolveJobService implements DisposableBean {
                 Math.min(DEFAULT_UNIMPROVED_SECONDS, seconds));
         Job job = new Job(UUID.randomUUID().toString(), scenario.id(), weightsName, scenario, weights,
                 Boolean.TRUE.equals(r.fullPairs()), seconds, unimproved, algorithm, manager(algorithm, weights));
+        job.typeLimits = lv.towerdefense.domain.TowerTypeLimits.of(r.towerLimits(), scenario.towerTypes());
         jobs.put(job.id, job);
         prune();
         job.solverJob = job.manager.solveBuilder()
@@ -153,6 +155,7 @@ public class SolveJobService implements DisposableBean {
         job.phase = "PREPARING";
         long t = System.nanoTime();
         DefensePlan plan = DefensePlanFactory.fromScenario(job.scenario, job.weights, job.fullPairs);
+        plan.setTypeLimits(job.typeLimits);
         job.prepareMillis = (System.nanoTime() - t) / 1_000_000;
         return plan;
     }
