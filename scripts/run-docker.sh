@@ -2,7 +2,7 @@
 # Starts the published Tower Defense optimizer image with the Timefold Enterprise license mounted read-only.
 #
 # Usage:   scripts/run-docker.sh [path/to/timefold-license.pem]
-# Env:     PORT (first host port to try, default 8081), TAG (default 1.0.0), TD_NAME (container, default td-optimizer)
+# Env:     PORT (first host port to try, default 8081), TAG (default 1.1.0), TD_NAME (container, default td-optimizer)
 # Works in Linux, macOS, WSL and Git Bash (Windows) with Docker running.
 #
 # The license is looked up in this order: the argument, $TIMEFOLD_LICENSE_PATH, ~/timefold-license.pem and, in WSL,
@@ -12,7 +12,7 @@
 # (no --rm: with --rm Docker Desktop does not return when the port is taken, it waits for the auto-removal)
 set -euo pipefail
 
-IMAGE="vladislavstemirjovs/tower-defense-optimizer:${TAG:-1.0.0}"
+IMAGE="vladislavstemirjovs/tower-defense-optimizer:${TAG:-1.1.0}"
 NAME="${TD_NAME:-td-optimizer}"
 PORT="${PORT:-8081}"
 SECRET=/run/secrets/timefold-license.pem
