@@ -26,9 +26,17 @@ public class CatalogController {
     }
 
     private final ScenarioCatalog scenarios;
+    private final TimefoldFeatures features;
 
-    public CatalogController(ScenarioCatalog scenarios) {
+    public CatalogController(ScenarioCatalog scenarios, TimefoldFeatures features) {
         this.scenarios = scenarios;
+        this.features = features;
+    }
+
+    /** Service status for the UI: whether score analysis (Timefold Enterprise license) is available. */
+    @GetMapping("/info")
+    public TimefoldFeatures.Info info() {
+        return features.info();
     }
 
     @GetMapping("/scenarios")

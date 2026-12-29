@@ -32,6 +32,8 @@ const job = ref<JobStatus | null>(null)
 const report = ref<SolutionReport | null>(null)
 const simulation = ref<SimulationResponse | null>(null)
 const analysis = ref<LayoutEvaluation | null>(null)
+/** false when the server has no valid Timefold Enterprise license (score analysis unavailable) */
+const scoreAnalysis = ref(true)
 const tab = ref<'optimize' | 'manual'>('optimize')
 /** The current form as request fields, for scoring a manual layout the same way as a job. */
 const formRequest = computed(() => buildSolveRequest(settings.value, scenario.value))
@@ -110,7 +112,7 @@ async function poll() {
       seenUpdates = status.bestUpdates
       report.value = (await api.solution(status.jobId)) ?? report.value
     }
-    if (done && status.bestScore != null) analysis.value = await api.analysis(status.jobId)
+    if (done && status.bestScore != null && scoreAnalysis.value) analysis.value = await api.analysis(status.jobId)
     if (!done) schedulePoll()
   } catch (e) {
     showError(e)
@@ -136,6 +138,7 @@ async function simulate() {
 }
 
 onMounted(async () => {
+  api.info().then((i) => { if (i) scoreAnalysis.value = i.scoreAnalysis }).catch(() => {})
   try {
     const [s, w, a] = await Promise.all([api.scenarios(), api.weights(), api.algorithms()])
     scenarios.value = s
@@ -154,6 +157,12 @@ onUnmounted(() => clearTimeout(timer))
     <h1>Tower Defense — torņu izvietojuma optimizācija</h1>
     <p>Statisks izvietojums pirms 1. viļņa · Timefold Solver · neatkarīga kaujas simulācija</p>
   </header>
+  <div v-if="!scoreAnalysis" class="license-warning" role="alert" data-test="license-warning">
+    <strong>⚠ Timefold Enterprise licence nav pievienota vai nav derīga.</strong>
+    Optimizācija, kaujas simulācija un atskaņošana strādā, bet score skaidrojums nav pieejams: manuālā izkārtojuma
+    novērtēšana (un tā kauja) un Timefold ierobežojumu analīze. Pievienojiet licenci, palaižot serveri vai konteineru
+    (<code>TIMEFOLD_LICENSE_PATH</code> vai <code>TIMEFOLD_LICENSE</code>, skat. README).
+  </div>
   <main>
     <div class="left">
       <SettingsPanel v-model="settings" :scenarios="scenarios" :weights="weights" :algorithms="algorithms"
@@ -170,7 +179,7 @@ onUnmounted(() => clearTimeout(timer))
       </nav>
       <ResultPanel v-if="tab === 'optimize'" :report="report" :simulation="simulation" :simulating="simulating"
                    :scenario="scenario" :analysis="analysis" :overrides="simOverrides" @simulate="simulate" />
-      <ManualPanel v-else :scenario="scenario" :request="formRequest" :best="report" />
+      <ManualPanel v-else :scenario="scenario" :request="formRequest" :best="report" :score-analysis="scoreAnalysis" />
     </div>
   </main>
 </template>

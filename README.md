@@ -18,18 +18,23 @@ skaidrojumu un kaujas atskaņošanu.
 
 ### A. Docker (UI un API vienā konteinerī)
 
+Timefold Enterprise licence attēlā **nav iekļauta**, to pievieno palaišanas brīdī:
+
 ```bash
-docker build -t tower-defense-optimizer .
-docker run --rm -p 8081:8080 tower-defense-optimizer
+docker run --rm -p 8081:8080 \
+  -v /ceļš/uz/timefold-license.pem:/run/secrets/timefold-license.pem:ro \
+  vladislavstemirjovs/tower-defense-optimizer:1.0.0
 # atver http://localhost:8081
 ```
 
-Publicētais Docker Hub attēls: **TBD** (tiks pievienots pēc publicēšanas).
+Licenci var padot arī kā tekstu: `-e TIMEFOLD_LICENSE="$(cat timefold-license.pem)"`. Vēl viena iespēja ir
+`docker compose up --build`, kas ceļu nolasa no `.env` (skat. `.env.example`). Lokāls build:
+`docker build -t tower-defense-optimizer .`
 
-Timefold Enterprise licence attēlā **nav iekļauta**. Bez licences serveris tik un tā startē un risina: pārbaudīts, ka
-xs-8x8 dod to pašu optimumu. Licenci var pievienot palaišanas brīdī:
-`-v /ceļš/timefold-license.pem:/run/secrets/timefold-license.pem:ro`. Var arī izmantot `docker compose up`, kas ceļu
-nolasa no `.env`; skat. `.env.example`.
+**Bez licences** strādā risināšana, kauja un atskaņošana. Score skaidrojums (*Novērtēt* manuālajā izvietošanā un
+*Timefold detaļas*) izmanto Timefold „Score analysis”, kas ir Enterprise funkcija, tāpēc bez licences tas atgriež
+kļūdu (HTTP 503 ar paskaidrojumu). Šādā gadījumā UI augšā rāda brīdinājumu, serveris startējot ieraksta WARN
+žurnālā, un `GET /api/info` atgriež `scoreAnalysis: false`. Pārbaude, ka konteiners strādā: `scripts/docker-smoke.sh http://localhost:8081`.
 
 ### B. Izstrādes režīms
 
@@ -73,8 +78,8 @@ uz lēnāka datora var dot nedaudz citu score; XS piemēros rezultāts ir precī
 | T3 | `v09-two-routes-merge` (divi maršruti), Kalibrētie svari, Tabu Search, 10 s | *Optimizēt*, *Simulēt kauju* | `0hard/738587soft`, 2 Cannon + 2 Archer; kauja 24/50 |
 | T4 | kā T3, bet Cannon **neatzīmēts**, Archer max = 2 (H4) | *Optimizēt*, *Simulēt kauju* | derīgs, `0hard/640898soft`, 2 Archer + 2 Magic, cena 280; Cannon nav; kauja 23/50 |
 | T5 | `v07-s-12x12`, budžets 300, torņu skaits 4, Kalibrētie svari, Tabu Search, 15 s | *Optimizēt*, *Simulēt kauju* | derīgs, `0hard/628515soft`, 2 Cannon + 2 Archer; kauja 45/50 |
-| T6 | pēc T1, panelis *Manuāla izvietošana* | *Ņemt optimizētāja risinājumu* → *Novērtēt* | tas pats `0hard/650143soft` |
-| T7 | turpinājums T6 | uzklikšķini uz viena Archer torņa (klikšķis maina tipu Archer → Cannon → Magic → Ice → tukšs) → *Novērtēt* | statusā „pārsniegts ierobežojums”, cena 350 / 300; score `-50hard/…`, ierobežojums „Budget overflow” |
+| T6 | pēc T1, panelis *Manuāla izvietošana* (vajag licenci) | *Ņemt optimizētāja risinājumu* → *Novērtēt* | tas pats `0hard/650143soft` |
+| T7 | turpinājums T6 (vajag licenci) | uzklikšķini uz viena Archer torņa (klikšķis maina tipu Archer → Cannon → Magic → Ice → tukšs) → *Novērtēt* | statusā „pārsniegts ierobežojums”, cena 350 / 300; score `-50hard/…`, ierobežojums „Budget overflow” |
 | T8 | rezultāts pēc T1 | sadaļā *Kaujas atskaņošana* vilnis 25 → *Atskaņot vilni*; pamēģini pauzi, ātrumu un slīdni | ienaidnieki iet pa maršrutu, torņi šauj, vilnis 25 pilnībā atvairīts |
 | T9 | `v08-m-20x20`, Vienādi svari, laiks 120 s | *Optimizēt*, pēc dažām sekundēm *Apturēt* | darba fāze `STOPPED`, labākais atrastais risinājums paliek redzams |
 
@@ -84,7 +89,7 @@ kritēriju tabula ar svariem un robežām U, torņi, maršruti un S8 pāri; *Tim
 ## Testi
 
 ```bash
-cd backend && ./mvnw test        # 298 testi (JUnit 5; Timefold ConstraintVerifier, simulators, REST, benchmark rīki)
+cd backend && ./mvnw test        # 302 testi (JUnit 5; Timefold ConstraintVerifier, simulators, REST, benchmark rīki)
 cd frontend && npm test          # Vitest
 ```
 
@@ -107,6 +112,7 @@ reproducējams neatkarīgi no datora; vienāda laika eksperiments ir atsevišķs
 | Metode | Ceļš | Nozīme |
 |---|---|---|
 | GET | `/api/scenarios`, `/api/scenarios/{id}`, `/api/algorithms`, `/api/weights` | katalogs |
+| GET | `/api/info` | vai pieejama score analīze (Timefold Enterprise licence) |
 | POST | `/api/jobs` | asinhrona risināšana (`SolverManager`); atgriež `jobId` |
 | GET | `/api/jobs/{id}`, `/api/jobs/{id}/solution`, `/api/jobs/{id}/analysis` | statuss, labākais risinājums, score analīze |
 | POST | `/api/jobs/{id}/stop` | apturēšana |

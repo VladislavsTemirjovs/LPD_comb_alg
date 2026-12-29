@@ -68,6 +68,9 @@ class LayoutControllerTest {
                 .andExpect(jsonPath("$[?(@.name == 'PROFILE_S1_S3')].weightsVersion").value(hasItem("w1")))
                 .andExpect(jsonPath("$[?(@.name == 'PROFILE_REG')].weightsVersion").value(hasItem("w2")))
                 .andExpect(jsonPath("$[?(@.name == 'PROFILE_REG')].weights.S4_WAVE_25").value(hasItem(22)));
+        // the test environment has the Timefold Enterprise license, so score analysis is available
+        mvc.perform(get("/api/info")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.scoreAnalysis").value(true));
     }
 
     @Test

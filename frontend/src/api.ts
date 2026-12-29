@@ -249,7 +249,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return json as T
 }
 
+/** GET /api/info: whether score analysis (Timefold Enterprise license) is available. */
+export interface ServiceInfo { scoreAnalysis: boolean; message: string | null }
+
 export const api = {
+  info: () => request<ServiceInfo>('GET', '/api/info'),
   scenarios: () => request<ScenarioSummary[]>('GET', '/api/scenarios').then((r) => r ?? []),
   scenario: (id: string) => request<Scenario>('GET', `/api/scenarios/${encodeURIComponent(id)}`),
   weights: () => request<WeightPreset[]>('GET', '/api/weights').then((r) => r ?? []),

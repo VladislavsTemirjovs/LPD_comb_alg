@@ -24,6 +24,13 @@ public class ApiErrors {
         return ResponseEntity.badRequest().body(Map.of("error", String.valueOf(e.getMessage()), "details", List.of()));
     }
 
+    /** Score analysis without a valid Timefold Enterprise license: 503 with the explanation instead of a bare 500. */
+    @ExceptionHandler(LicenseRequiredException.class)
+    public ResponseEntity<Map<String, Object>> licenseRequired(LicenseRequiredException e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", e.getMessage(), "details", List.of()));
+    }
+
     @ExceptionHandler(NoSuchElementException.class)
     public ResponseEntity<Map<String, Object>> notFound(NoSuchElementException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)

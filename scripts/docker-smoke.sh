@@ -33,5 +33,17 @@ import sys, json
 d = json.load(sys.stdin)
 assert d["feasible"], d["score"]
 print("ok   job DONE, score", d["score"], "(xs-8x8 exact optimum of PROFILE_S1_S8: 0hard/650143soft)")'
-curl -fsS -o /dev/null "$B/api/jobs/$id/analysis" && echo "ok   score analysis"
+# score analysis and /api/evaluate use Timefold "Score analysis", an Enterprise feature: they need the license
+curl -fsS -o /dev/null "$B/api/jobs/$id/analysis" || { echo "FAIL score analysis (is the Timefold license supplied?)"; exit 1; }
+echo "ok   score analysis"
+curl -fsS -X POST "$B/api/evaluate" -H 'Content-Type: application/json' \
+  -d '{"scenarioId":"xs-8x8","weights":"PROFILE_S1_S8","towers":["c2-3/cannon","c4-3/cannon","c3-5/archer","c5-5/archer"]}' |
+  python3 -c 'import sys, json; s = json.load(sys.stdin)["report"]["score"]; assert s == "0hard/650143soft", s' \
+  || { echo "FAIL evaluate"; exit 1; }
+echo "ok   evaluate (manual layout = exact optimum 0hard/650143soft)"
+curl -fsS -X POST "$B/api/simulate" -H 'Content-Type: application/json' \
+  -d '{"scenarioId":"xs-8x8","towers":["c2-3/cannon","c4-3/cannon","c3-5/archer","c5-5/archer"]}' |
+  python3 -c 'import sys, json; w = json.load(sys.stdin)["result"]["wavesCompleted"]; assert w == 40, w' \
+  || { echo "FAIL simulate"; exit 1; }
+echo "ok   simulate (40 waves)"
 echo "smoke test passed"

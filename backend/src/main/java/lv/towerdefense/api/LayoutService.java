@@ -122,8 +122,15 @@ public class LayoutService {
     }
 
     private LayoutEvaluation explain(DefensePlan plan, SolutionUpdatePolicy update) {
-        ScoreAnalysis<HardSoftScore> analysis = solutionManager.analyze(plan, ScoreAnalysisFetchPolicy.FETCH_ALL,
-                update);
+        ScoreAnalysis<HardSoftScore> analysis;
+        try {
+            analysis = solutionManager.analyze(plan, ScoreAnalysisFetchPolicy.FETCH_ALL, update);
+        } catch (RuntimeException e) {
+            if (TimefoldFeatures.isCommercialFeatureError(e)) {
+                throw new LicenseRequiredException();
+            }
+            throw e;
+        }
         List<ConstraintScore> constraints = analysis.constraintMap().values().stream()
                 .map(a -> new ConstraintScore(a.constraintRef().id(), a.score().hardScore(),
                         a.score().softScore(), a.matchCount(),

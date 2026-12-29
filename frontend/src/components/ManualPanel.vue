@@ -6,13 +6,15 @@ import type { PlacedTower } from '../geometry'
 import MapView from './MapView.vue'
 import ResultPanel from './ResultPanel.vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   scenario: Scenario | null
   /** weights / budget / maxTowers / towerLimits of the settings form, so the manual layout is scored the same way */
   request: Record<string, unknown>
   /** the optimizer's best layout, to start editing from */
   best: SolutionReport | null
-}>()
+  /** false without a Timefold Enterprise license: evaluation (score analysis) is unavailable */
+  scoreAnalysis?: boolean
+}>(), { scoreAnalysis: true })
 
 /** cell id → tower type id */
 const layout = ref<Record<string, string>>({})
@@ -142,7 +144,9 @@ async function simulate() {
           (novērtējums parādīs hard pārkāpumus)</span>
       </p>
       <div class="actions">
-        <button type="button" :disabled="busy || towers.length > maxTowers" data-test="evaluate" @click="evaluate">
+        <button type="button" :disabled="busy || towers.length > maxTowers || !scoreAnalysis"
+                :title="!scoreAnalysis ? 'Vajag Timefold Enterprise licenci (score analīze)' : undefined"
+                data-test="evaluate" @click="evaluate">
           {{ busy ? 'Novērtē…' : 'Novērtēt' }}</button>
         <button type="button" :disabled="!best || best.scenarioId !== scenario.id" @click="fromBest">
           Ņemt optimizētāja risinājumu</button>
