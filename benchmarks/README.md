@@ -67,6 +67,9 @@ $J lv.towerdefense.bench.BenchmarkRunner --out p1/p1n-test2.csv --control moves 
 # P1-I2: manual layouts (fill p1/manual-layouts.json from the UI first)
 $J lv.towerdefense.bench.ManualComparison --manual p1/manual-layouts.json --out p1/p1i2-manual.csv --oracle 8
 
+# R-VER: compare a re-run with the original rows (moves: identical rows; time: distributions; samples)
+python rever/compare_rever.py moves d6/d6d-test2.csv rever/d6d-test2-rever.csv
+
 # exact optimum on the smallest class
 $J lv.towerdefense.bench.ExactEnumerator --weights PROFILE_S1_S8 ../datasets/d1/d1-xs-*.json
 ```
@@ -84,6 +87,11 @@ $J lv.towerdefense.bench.ExactEnumerator --weights PROFILE_S1_S8 ../datasets/d1/
 `timeMs` = solver time, `timeToBestMs` = time of the last improvement; `moves` = evaluated moves (all phases),
 `movesPerSec`; `towers, price, budget`; `waves, baseHp, killed, leaked` = the independent 50-wave battle of the
 final layout (base HP starts at 100); `layout` = the towers as `cell/type` separated by `;`.
+Effort columns (R-VER, appended; absent in files written before 2026-12-29): `prepareMs` = plan building incl.
+evaluation cache; `chSteps`, `lsSteps` = completed steps of the construction heuristic / local search (a step is one
+accepted move, not one evaluated move); `lsBestStep` = local search step of the last improvement (−1 none);
+`scoreCalcs` = score calculations. Each output also gets `<out>.env.json` (arguments, threads, wall time, JVM, OS,
+CPU model, heap, Timefold version, git commit; no host, user or environment values).
 
 Wall-time results depend on the machine: each results file is accompanied by the environment (JVM, CPU, RAM)
 in the experiment notes. Move-limited runs are reproducible for a given seed.

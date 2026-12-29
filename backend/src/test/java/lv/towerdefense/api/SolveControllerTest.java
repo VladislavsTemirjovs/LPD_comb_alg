@@ -24,9 +24,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * C1 — the asynchronous job API against the real Spring context and Timefold {@code SolverManager}: start, poll,
  * read the best solution, stop a running job, and the error contract.
  */
-@SpringBootTest
+@SpringBootTest(properties = "td.jobs.min-evaluated-moves=" + SolveControllerTest.MIN_MOVES)
 @AutoConfigureMockMvc
 class SolveControllerTest {
+
+    /**
+     * Jobs in tests stop on their time limits only after this many evaluated moves (see
+     * {@code SolveJobService#minEvaluatedMoves}), so the exact optima asserted below do not depend on CPU
+     * speed or load: a loaded machine just runs longer. Unloaded, xs-8x8 evaluates this in well under 1 s.
+     */
+    static final String MIN_MOVES = "20000";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Set<String> FINAL = Set.of("DONE", "STOPPED", "FAILED");
@@ -66,7 +73,7 @@ class SolveControllerTest {
         String id = s.path("jobId").asString();
         assertThat(s.path("weights").asString()).isEqualTo("S1");
         assertThat(s.path("spentLimitSeconds").asInt()).isEqualTo(2);
-        JsonNode done = poll(id, Duration.ofSeconds(30), j -> FINAL.contains(j.path("phase").asString()));
+        JsonNode done = poll(id, Duration.ofSeconds(120), j -> FINAL.contains(j.path("phase").asString()));
         assertThat(done.path("phase").asString()).isEqualTo("DONE");
         assertThat(done.path("solverStatus").asString()).isEqualTo("NOT_SOLVING");
         assertThat(done.path("feasible").asBoolean()).isTrue();
@@ -120,7 +127,7 @@ class SolveControllerTest {
         }
         String id = start("{\"scenario\": " + xs + ", \"weights\": \"S6\", \"spentLimitSeconds\": 1}")
                 .path("jobId").asString();
-        JsonNode done = poll(id, Duration.ofSeconds(30), j -> FINAL.contains(j.path("phase").asString()));
+        JsonNode done = poll(id, Duration.ofSeconds(120), j -> FINAL.contains(j.path("phase").asString()));
         assertThat(done.path("phase").asString()).isEqualTo("DONE");
         assertThat(done.path("scenarioId").asString()).isEqualTo("xs-8x8");
         assertThat(done.path("bestScore").asString()).isEqualTo("0hard/23soft");   // S6 exact optimum
@@ -135,7 +142,7 @@ class SolveControllerTest {
         assertThat(s.path("budget").asInt()).isEqualTo(150);
         assertThat(s.path("maxTowers").asInt()).isEqualTo(3);
         String id = s.path("jobId").asString();
-        JsonNode done = poll(id, Duration.ofSeconds(30), j -> FINAL.contains(j.path("phase").asString()));
+        JsonNode done = poll(id, Duration.ofSeconds(120), j -> FINAL.contains(j.path("phase").asString()));
         assertThat(done.path("phase").asString()).isEqualTo("DONE");
         assertThat(done.path("feasible").asBoolean()).isTrue();
         JsonNode sol = JSON.readTree(mvc.perform(get("/api/jobs/" + id + "/solution")).andExpect(status().isOk())

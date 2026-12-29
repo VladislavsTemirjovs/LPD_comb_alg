@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * C2 — scenario catalog, weight presets, layout evaluation with Timefold score analysis, battle simulation and the
  * analysis of a job's best solution.
  */
-@SpringBootTest
+@SpringBootTest(properties = "td.jobs.min-evaluated-moves=" + SolveControllerTest.MIN_MOVES)
 @AutoConfigureMockMvc
 class LayoutControllerTest {
 
@@ -177,13 +177,14 @@ class LayoutControllerTest {
                                 + "\"spentLimitSeconds\": 2, \"towerLimits\": {\"cannon\": 0}}"))
                 .andExpect(status().isAccepted()).andReturn().getResponse()
                 .getContentAsString(StandardCharsets.UTF_8)).path("jobId").asString();
-        long end = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        long end = System.nanoTime() + Duration.ofSeconds(120).toNanos();
         String phase = "";
         while (!phase.equals("DONE") && System.nanoTime() < end) {
             Thread.sleep(100);
             phase = JSON.readTree(mvc.perform(get("/api/jobs/" + id)).andReturn().getResponse()
                     .getContentAsString(StandardCharsets.UTF_8)).path("phase").asString();
         }
+        assertThat(phase).isEqualTo("DONE");
         JsonNode best = JSON.readTree(mvc.perform(get("/api/jobs/" + id + "/solution")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
         assertThat(best.path("feasible").asBoolean()).isTrue();
@@ -196,7 +197,7 @@ class LayoutControllerTest {
                         .content("{\"scenarioId\": \"xs-8x8\", \"weights\": \"S1\", \"spentLimitSeconds\": 1}"))
                 .andExpect(status().isAccepted()).andReturn().getResponse()
                 .getContentAsString(StandardCharsets.UTF_8)).path("jobId").asString();
-        long end = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        long end = System.nanoTime() + Duration.ofSeconds(120).toNanos();
         String phase = "";
         while (!phase.equals("DONE") && System.nanoTime() < end) {
             Thread.sleep(100);

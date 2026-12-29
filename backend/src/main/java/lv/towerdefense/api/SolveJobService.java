@@ -1,6 +1,8 @@
 package lv.towerdefense.api;
 
 import ai.timefold.solver.core.api.solver.SolverConfigOverride;
+import ai.timefold.solver.core.config.solver.termination.TerminationCompositionStyle;
+import ai.timefold.solver.core.config.solver.termination.TerminationConfig;
 import ai.timefold.solver.core.api.solver.SolverJob;
 import ai.timefold.solver.core.api.solver.SolverManager;
 import ai.timefold.solver.core.api.solver.SolverStatus;
@@ -95,7 +97,23 @@ public class SolveJobService implements DisposableBean {
     private final Map<String, Job> jobs = new ConcurrentHashMap<>();
     private final Map<String, SolverManager<DefensePlan>> otherManagers = new ConcurrentHashMap<>();
 
-    public SolveJobService(SolverManager<DefensePlan> solverManager, ScenarioCatalog scenarios) {
+    /**
+     * Optional lower bound on evaluated moves before a job may stop on its time limits (property
+     * {@code td.jobs.min-evaluated-moves}, default 0 = off). With it the termination is
+     * {@code (spentLimit OR unimprovedSpentLimit) AND moveCount >= N}: a slow or loaded machine runs longer
+     * instead of returning a worse plan, so tests that check an exact optimum do not depend on CPU speed.
+     * The best score is monotone and the solver is reproducible, so the result is at least as good as the
+     * deterministic best after N moves. A stop request still ends the job at once.
+     */
+    private final long minEvaluatedMoves;
+
+    public SolveJobService(SolverManager<DefensePlan> solverManager, ScenarioCatalog scenarios,
+                           @org.springframework.beans.factory.annotation.Value("${td.jobs.min-evaluated-moves:0}")
+                           long minEvaluatedMoves) {
+        if (minEvaluatedMoves < 0) {
+            throw new IllegalArgumentException("td.jobs.min-evaluated-moves must be >= 0");
+        }
+        this.minEvaluatedMoves = minEvaluatedMoves;
         this.solverManager = solverManager;
         this.scenarios = scenarios;
     }
@@ -129,9 +147,7 @@ public class SolveJobService implements DisposableBean {
         job.solverJob = job.manager.solveBuilder()
                 .withProblemId(job.id)
                 .withProblemFinder(id -> prepare(job))
-                .withConfigOverride(new SolverConfigOverride()
-                        .withTerminationSpentLimit(Duration.ofSeconds(seconds))
-                        .withTerminationUnimprovedSpentLimit(Duration.ofSeconds(unimproved)))
+                .withConfigOverride(new SolverConfigOverride().withTerminationConfig(termination(seconds, unimproved)))
                 .withSolverJobStartedEventConsumer(e -> job.phase = "SOLVING")
                 .withBestSolutionEventConsumer(e -> {
                     job.best = e.solution();
@@ -149,6 +165,19 @@ public class SolveJobService implements DisposableBean {
                 })
                 .run();
         return status(job.id);
+    }
+
+    /** {@code spent OR unimproved}; with {@link #minEvaluatedMoves} also {@code AND moveCount >= N}. */
+    TerminationConfig termination(int seconds, int unimproved) {
+        TerminationConfig time = new TerminationConfig()
+                .withSpentLimit(Duration.ofSeconds(seconds))
+                .withUnimprovedSpentLimit(Duration.ofSeconds(unimproved));
+        if (minEvaluatedMoves == 0) {
+            return time;
+        }
+        return new TerminationConfig()
+                .withTerminationCompositionStyle(TerminationCompositionStyle.AND)
+                .withTerminationConfigList(List.of(time, new TerminationConfig().withMoveCountLimit(minEvaluatedMoves)));
     }
 
     private static DefensePlan prepare(Job job) {

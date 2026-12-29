@@ -1,0 +1,116 @@
+# Tower Defense — aizsardzības torņu izvietojuma optimizācija
+
+Kursa projekts: Spring Boot + Timefold Solver tīmekļa serviss, kas atrod labāko torņu izvietojumu Tower Defense kartei.
+Torņus uzbūvē vienreiz pirms 1. viļņa, un tie paliek nemainīgi visus 50 viļņus. Izvietojumu vērtē ar score
+(hard + soft) un pēc tam pārbauda ar neatkarīgu, deterministisku kaujas simulāciju. Vue UI rāda karti, score
+skaidrojumu un kaujas atskaņošanu.
+
+**Tehnoloģijas:** Java 21, Spring Boot 4.2.1, Timefold Solver Enterprise 2.9.0, Maven Wrapper, Vue 3 + Vite, Docker.
+
+| Mape | Saturs |
+|---|---|
+| `backend/` | domēns, score (Constraint Streams), solver, kaujas simulators, REST API, benchmark rīki (`bench/`) |
+| `frontend/` | Vue 3 UI: iestatījumi, karte, score sadalījums, manuāla izvietošana, kaujas atskaņošana |
+| `datasets/` | ģenerētās instances: `d1` (XS–XL, sēklas 1–8), `d6` (neredzētā testa kopa test2, sēklas 11–15) |
+| `benchmarks/` | benchmark rezultāti (CSV), analīzes skripti, [`RESULTS.md`](benchmarks/RESULTS.md), [`README.md`](benchmarks/README.md) |
+
+## Palaišana
+
+### A. Docker (UI un API vienā konteinerī)
+
+```bash
+docker build -t tower-defense-optimizer .
+docker run --rm -p 8081:8080 tower-defense-optimizer
+# atver http://localhost:8081
+```
+
+Publicētais Docker Hub attēls: **TBD** (tiks pievienots pēc publicēšanas).
+
+Timefold Enterprise licence attēlā **nav iekļauta**. Bez licences serveris tik un tā startē un risina: pārbaudīts, ka
+xs-8x8 dod to pašu optimumu. Licenci var pievienot palaišanas brīdī:
+`-v /ceļš/timefold-license.pem:/run/secrets/timefold-license.pem:ro`. Var arī izmantot `docker compose up`, kas ceļu
+nolasa no `.env`; skat. `.env.example`.
+
+### B. Izstrādes režīms
+
+```bash
+cd backend && ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081
+cd frontend && npm install && BACKEND_URL=http://localhost:8081 npm run dev   # http://localhost:5173
+```
+
+## Modelis īsumā
+
+- **Plānošanas mainīgais:** katram no `maxTowers` slotiem ir opcija (šūna × torņa tips) vai `EMPTY`.
+- **Torņi:** Archer 50, Cannon 100, Magic 90, Ice 70.
+- **Ienaidnieki:** Normal, Fast, Armored, Tank.
+- **Hard ierobežojumi:** H1 divi torņi vienā šūnā; H2 budžets; H3 torņu skaits (fiksēti sloti); H4 lietotāja izvēlētie
+  torņu tipi un to maksimālais skaits.
+- **Soft kritēriji** (normalizēti; Σ (w/Σw)·kritērijs/U·10⁶):
+
+| | Kritērijs | | Kritērijs |
+|---|---|---|---|
+| S1 | ceļa šūnas torņu rādiusā (summa pa torņiem) | S5 | torņa efektivitāte 50. vilnī (priekšaprēķins) |
+| S2 | vājāk aizsargātā maršruta pārklājuma daļa | S6 | unikāli pārklātās ceļa šūnas |
+| S3 | uzbrukuma leņķis pret kustības virzienu | S7 | neiztērētā budžeta daļa |
+| S4 | torņa efektivitāte 25. vilnī (priekšaprēķins) | S8 | torņu pāru sinerģija (priekšaprēķināta pāru tabula) |
+
+- **Svari UI:** *Vienādi svari (S1–S8)* (noklusējums) vai *Kalibrētie svari (D6 regresija)*: S1 14, S2 7, S3 16,
+  S4 22, S5 21, S6 0, S7 0, S8 20. Kalibrētie svari ir pāru ranžēšanas regresijas koeficienti, kas prognozē kaujas
+  iznākumu.
+- **Algoritmi:** FIRST_FIT konstrukcija + Late Acceptance / Hill Climbing / Tabu Search / Simulated Annealing.
+  Gājieni: maiņa, apmaiņa, dubultā maiņa un SynergyMove.
+
+## Testa piemēri caur UI
+
+Pārbaudīts 2026-12-29 caur to pašu REST API, ko izmanto UI. Visur, kur nav norādīts citādi, budžets un torņu skaits
+paliek scenārija noklusējuma vērtībās. Visi torņu tipi ir atzīmēti, max ir tukšs. Ar laika limitu darbināta risināšana
+uz lēnāka datora var dot nedaudz citu score; XS piemēros rezultāts ir precīzais optimums, tāpēc tam jāsakrīt.
+
+| # | Iestatījumi (panelis *Iestatījumi*) | Darbības | Sagaidāmais rezultāts |
+|---|---|---|---|
+| T1 | `xs-8x8`, Vienādi svari, Tabu Search, laiks 10 s | *Optimizēt*, tad *Simulēt kauju* | `0hard/650143soft` (precīzais optimums: pilnā pārlasē 12 037 765 derīgi izkārtojumi), 2 Cannon + 2 Archer, cena 300; kauja 40/50 viļņi |
+| T2 | kā T1, bet *Kalibrētie svari* | *Optimizēt*, *Simulēt kauju* | `0hard/663593soft` (arī precīzais optimums), 2 Cannon + 2 Archer; kauja 39/50 — augstāks score, bet par 1 vilni mazāk |
+| T3 | `v09-two-routes-merge` (divi maršruti), Kalibrētie svari, Tabu Search, 10 s | *Optimizēt*, *Simulēt kauju* | `0hard/738587soft`, 2 Cannon + 2 Archer; kauja 24/50 |
+| T4 | kā T3, bet Cannon **neatzīmēts**, Archer max = 2 (H4) | *Optimizēt*, *Simulēt kauju* | derīgs, `0hard/640898soft`, 2 Archer + 2 Magic, cena 280; Cannon nav; kauja 23/50 |
+| T5 | `v07-s-12x12`, budžets 300, torņu skaits 4, Kalibrētie svari, Tabu Search, 15 s | *Optimizēt*, *Simulēt kauju* | derīgs, `0hard/628515soft`, 2 Cannon + 2 Archer; kauja 45/50 |
+| T6 | pēc T1, panelis *Manuāla izvietošana* | *Ņemt optimizētāja risinājumu* → *Novērtēt* | tas pats `0hard/650143soft` |
+| T7 | turpinājums T6 | uzklikšķini uz viena Archer torņa (klikšķis maina tipu Archer → Cannon → Magic → Ice → tukšs) → *Novērtēt* | statusā „pārsniegts ierobežojums”, cena 350 / 300; score `-50hard/…`, ierobežojums „Budget overflow” |
+| T8 | rezultāts pēc T1 | sadaļā *Kaujas atskaņošana* vilnis 25 → *Atskaņot vilni*; pamēģini pauzi, ātrumu un slīdni | ienaidnieki iet pa maršrutu, torņi šauj, vilnis 25 pilnībā atvairīts |
+| T9 | `v08-m-20x20`, Vienādi svari, laiks 120 s | *Optimizēt*, pēc dažām sekundēm *Apturēt* | darba fāze `STOPPED`, labākais atrastais risinājums paliek redzams |
+
+Score skaidrojums: pēc optimizācijas atver *Optimizācijas dati (Timefold)*. Tur ir score sadalījums pa kritērijiem,
+kritēriju tabula ar svariem un robežām U, torņi, maršruti un S8 pāri; *Timefold detaļas* rāda ierobežojumu analīzi.
+
+## Testi
+
+```bash
+cd backend && ./mvnw test        # 298 testi (JUnit 5; Timefold ConstraintVerifier, simulators, REST, benchmark rīki)
+cd frontend && npm test          # Vitest
+```
+
+## Benchmarki
+
+Visas komandas ir [`benchmarks/README.md`](benchmarks/README.md), rezultāti un statistika [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
+Instances ir XS–XL, katrai 5 sēklas. Galvenais salīdzinājums ir pie vienāda novērtēto gājienu skaita, tāpēc tas ir
+reproducējams neatkarīgi no datora; vienāda laika eksperiments ir atsevišķs.
+
+- Tabu Search ir labākais algoritms; XS instancēs tas sasniedz precīzo optimumu (pārbaudīts ar pilnu pārlasi).
+- Kalibrētie svari neredzētajā test2 kopā (25 kartes × 5 sēklas) dod 43,67 viļņus pret 42,89 ar vienādiem svariem:
+  +0,98 viļņa, Wilcoxon p = 0,028, pēc Holm korekcijas 0,17. Ieguvums ir neliels un tikai robežās nozīmīgs.
+- SynergyMove un NearbyMove pie vienāda gājienu budžeta uzlabojumu nedod. Dubultā maiņa ir būtiska: bez tās vidēji
+  −1,14 viļņi.
+- Visi ar gājienu limitu kontrolētie rezultāti un kalibrācija ar gala kodu atkārtojas bit-precīzi
+  ([`RESULTS.md` §6](benchmarks/RESULTS.md)).
+
+## REST API
+
+| Metode | Ceļš | Nozīme |
+|---|---|---|
+| GET | `/api/scenarios`, `/api/scenarios/{id}`, `/api/algorithms`, `/api/weights` | katalogs |
+| POST | `/api/jobs` | asinhrona risināšana (`SolverManager`); atgriež `jobId` |
+| GET | `/api/jobs/{id}`, `/api/jobs/{id}/solution`, `/api/jobs/{id}/analysis` | statuss, labākais risinājums, score analīze |
+| POST | `/api/jobs/{id}/stop` | apturēšana |
+| POST | `/api/evaluate` | izvietojuma score un skaidrojums (arī nederīgam) |
+| POST | `/api/simulate` | neatkarīga kauja (1.–50. vilnis vai viens vilnis; `events: true` — atskaņošanas dati) |
+
+Piemērs: `curl -X POST localhost:8081/api/jobs -H 'Content-Type: application/json' -d '{"scenarioId":"xs-8x8","algorithm":"TABU_SEARCH","spentLimitSeconds":10}'`

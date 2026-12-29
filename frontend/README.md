@@ -1,8 +1,8 @@
 # Frontend (Vue 3 + Vite + TypeScript)
 
-Web client of the Tower Defense placement optimizer: choose a scenario, budget, tower count, per-type targeting,
-weight profile, local search algorithm and time limits; start/stop a solver job (polling), read the score breakdown
-and run an independent battle simulation of the best layout.
+Web client of the Tower Defense placement optimizer: choose a scenario, budget, tower count, the tower types to use
+(and a maximum per type), weights (equal or calibrated), local search algorithm and time limits; start/stop a solver job (polling), read the score breakdown,
+run an independent battle simulation of the best layout and replay a wave.
 
 ```bash
 npm install

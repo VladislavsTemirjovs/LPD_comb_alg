@@ -74,6 +74,12 @@ solver layout: 21 600 layouts, each with f1…f8 and the full 50-wave battle (`d
 `Σ (w_c/Σw) f_c` equals the Timefold soft score up to rounding. A fresh test set **test2** (seeds 11–15, 25 maps) was
 generated and not looked at before the weights were frozen.
 
+> **Methodological note — which result is independent.** The validation maps (d1 seeds 4–5) are the maps that were
+> the D3 *test* set. D6 reused them to choose λ and the weight vector, so they are no longer a clean test set and the
+> D6c validation result below is supporting evidence only. **The main independent test of D6 is test2** (d6 maps,
+> seeds 11–15): no calibration (neither D3 nor D6) saw these maps before the weights were frozen (D6-2), and every
+> conclusion about the weights rests on test2.
+
 **Model (D6b, `d6/calibrate.py`).** Pairwise logistic ranking with non-negative weights:
 minimise `Σ log(1 + exp(−w·(f_a − f_b))) + λ|w|²` over pairs of layouts of the same map with battle outcome
 `y_a > y_b` (`y = waves + baseHp/101`, decision D-Q2); the same number of pairs per map; λ chosen on validation.
@@ -98,7 +104,8 @@ used.
 reused from D3 after checking that they reproduce identically). REG 40.76 waves vs equal S1–S8 39.50: +1.44,
 95 % CI [+0.62, +2.60], 8 better / 2 equal / 0 worse, Wilcoxon p = 0.008. Sensitivity: changing any REG weight by
 ×0.5 or ×1.5 (zero weights +10) changes the result by at most 0.63 waves and never significantly, except S8 × 1.5
-(−1.49 waves, 0/3/7, p = 0.016). REG was frozen as the primary candidate before test2 (decision D6-2).
+(−1.49 waves, 0/3/7, p = 0.016). REG was frozen as the primary candidate before test2 (decision D6-2). These maps were used for selection (see the
+note above), so this is not an independent test.
 
 **Final test on unseen maps (D6d, test2: 25 maps × 5 seeds, `d6/d6d-test2.csv`).**
 
@@ -126,7 +133,8 @@ route without a tower and the base falls in wave 33, while equal weights survive
 test2 is almost trivial (nearly all runs survive 50 waves), which lowers the power of the test.
 
 **Answer to "how are the weights justified":** they are the coefficients of a ranking model of the battle outcome,
-with bootstrap confidence intervals, chosen on validation maps and confirmed on unseen maps; criteria with no
+with bootstrap confidence intervals, chosen on validation maps (the reused D3 test maps) and confirmed on the unseen test2 maps (seeds 11–15) — the
+independent test; criteria with no
 evidence (S6, S7) get weight 0; criterion-only weighting methods (CRITIC, entropy) are measurably worse. The gain over
 equal weights is about one wave (≈ 2 %) and is consistent on S, XL and most L maps, but not large.
 
@@ -176,7 +184,66 @@ Findings:
 - Layouts differ between move sets in 120 of 125 pairs while the battle result is equal in 119–123: the battle is
   insensitive to the small soft-score differences that separate the neighbourhoods.
 
-## 6. Findings and limitations
+## 6. Re-verification with the final code (R-VER, 2026-12-29)
+
+Purpose: check that the reported calibration and benchmark results still hold after all later changes (D6-3, P1,
+U1 tower type limit H4, review fixes) and record the effort of each run: time, evaluated moves, **steps**, score
+calculations and preparation time. Code: commit `463eecd` plus the uncommitted R-VER changes (`gitDirty = true` in
+the manifests). Environment (`rever/*.env.json`): Java 21.0.13, Timefold Solver Enterprise 2.9.0, Windows 11 amd64,
+Intel64 Family 6 Model 186 (12 logical CPUs), `-Xmx8g`. Files: `rever/`; comparison `rever/compare_rever.py`.
+
+New `BenchmarkRunner` columns (appended after `layout`, old columns unchanged): `prepareMs` = building the plan
+including loading/computing the evaluation cache; `chSteps`, `lsSteps` = completed steps of the construction
+heuristic and local search phase; `lsBestStep` = local search step of the last improvement (−1 = none);
+`scoreCalcs` = score calculations. A *step* is one accepted move; each step evaluates many moves, so step count ≠
+evaluated moves (decision in CLAUDE.md). Every output file gets `<out>.env.json` (tool, arguments, threads, runs,
+start/end, wall time, JVM, OS, CPU model, heap, Timefold version, git commit / dirty flag; no host, user,
+environment values or license data).
+
+| Check | Runs | Control | Threads | Wall time | Result |
+|---|---|---|---|---|---|
+| D6 calibration (`calibrate.py`, 21 600 + test2 layouts, 200 bootstrap) | 1 | — | 1 | 160 s | `calibration.json` **identical** (0 differences) |
+| D6a layout samples, maps d1-xs-s1 and d1-m-s2 | 82 tasks, 1 080 rows | moves | 4 | 64 s | **1 080 / 1 080 rows identical** |
+| D6d test2, S1–S8 and REG, TS (main independent test) | 250 | moves | 8 | 1 256 s | **250 / 250 rows identical** (score, layout, battle) |
+| D2 equal moves, XS+S, LA/HC/TS/SA | 200 | moves | 8 | 464 s | **200 / 200 rows identical** |
+| D2 equal wall time, XS+S, LA/HC/TS/SA/CH | 210 | time 5 s / 10 s | 1 | 1 511 s | not row-comparable; means within ±0.12 waves |
+| Exact optimum XS (`ExactEnumerator`, S1–S8) | 5 maps | — | 1 | 9 s | same optima and waves 28/30/29/30/28; TS mean 704 547 = exact mean |
+
+Effort per run on test2 (means of 25 runs; Tabu Search, equal evaluated moves):
+
+| Class | Weights | Moves | Time s | Moves/s | CH steps | LS steps | LS best step | Score calc. | Prepare ms | Waves |
+|---|---|---|---|---|---|---|---|---|---|---|
+| XS | S1–S8 | 250 000 | 6.1 | 41 327 | 4 | 230 | 8 | 250 003 | 23 | 31.80 |
+| XS | REG | 250 000 | 4.5 | 55 822 | 4 | 232 | 13 | 250 003 | 13 | 32.60 |
+| S | S1–S8 | 850 000 | 29.1 | 29 277 | 6 | 798 | 55 | 850 003 | 55 | 36.40 |
+| S | REG | 850 000 | 21.1 | 40 417 | 6 | 791 | 90 | 850 003 | 33 | 38.60 |
+| M | S1–S8 | 1 100 000 | 43.3 | 25 446 | 8 | 1 053 | 377 | 1 100 003 | 85 | 49.32 |
+| M | REG | 1 100 000 | 33.2 | 33 335 | 8 | 1 041 | 390 | 1 100 003 | 52 | 50.00 |
+| L | S1–S8 | 1 500 000 | 65.3 | 23 110 | 10 | 1 374 | 586 | 1 500 003 | 473 | 48.08 |
+| L | REG | 1 500 000 | 46.4 | 32 892 | 10 | 1 360 | 541 | 1 500 003 | 90 | 47.28 |
+| XL | S1–S8 | 1 500 000 | 79.3 | 18 924 | 12 | 1 454 | 607 | 1 500 003 | 186 | 48.84 |
+| XL | REG | 1 500 000 | 67.5 | 22 377 | 12 | 1 452 | 884 | 1 500 003 | 132 | 49.88 |
+
+Steps by algorithm (D2, S class, 850 000 moves): HC 143 steps, SA 249, TS 783, LA 3 684 — the number of steps
+differs 26× at the same number of evaluated moves, which is why equal *moves* (not steps) is the controlled budget.
+Equal wall time on this machine (S class, 10 s): HC 702 395 moves, LA 764 975, SA 713 659, TS 656 511.
+
+Observations:
+- All move-limited results, the layout samples and the calibration are bit-for-bit reproducible with the final code,
+  so the later changes (H4 tower type limit, P1 move selectors, weights-v2) did not alter any reported result.
+- CH steps = number of slots (maxTowers); `scoreCalcs = moves + 3` (CH start/end and the initial score).
+- On small maps the last improvement comes early (XS TS: step 8–13 of ~230; S: 55–90 of ~790): XS and S budgets are
+  generous; on M–XL the best step is in the middle (377–884 of 1 041–1 454), the budget is still used.
+- REG runs evaluate 30–40 % more moves per second than S1–S8 at the same budget; wall time per run falls by 15–29 %. Cause
+  not measured (likely: S6/S7 have weight 0 in REG, and different layouts change the incremental cost). `prepareMs`
+  is lower for REG partly because the S1–S8 runs went first and the cache files were already warm.
+- Wall-time runs are not reproducible row by row: local search on XS evaluated 2.2–2.3× more moves/s than in the
+  original D2 run (≈ 114 k vs 50 k) and on S 0.9–1.1×; mean soft changed by at most 0.07 % and mean waves by at most
+  0.12. Wall-time comparisons
+  therefore stay secondary to the equal-moves results.
+- The re-run solver time of the test2 rows was 1.09× the original (machine state); the results are identical.
+
+## 7. Findings and limitations
 
 - Local search always improves the construction heuristic substantially; XS is solved exactly.
 - No single algorithm is best for all sizes (Tabu Search ≤ M, Simulated Annealing ≥ L).

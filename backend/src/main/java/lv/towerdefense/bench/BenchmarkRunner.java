@@ -57,7 +57,7 @@ public final class BenchmarkRunner {
 
     public static final String HEADER = "tag,instance,class,split,weights,control,limit,algorithm,init,seed,initHard,"
             + "initSoft,hard,soft,feasible,timeMs,timeToBestMs,moves,movesPerSec,towers,price,budget,waves,baseHp,"
-            + "killed,leaked,layout";
+            + "killed,leaked,layout,prepareMs,chSteps,lsSteps,lsBestStep,scoreCalcs";
 
     private BenchmarkRunner() {
     }
@@ -71,8 +71,20 @@ public final class BenchmarkRunner {
         }
     }
 
+    /**
+     * One run's result. Effort columns (R-VER): {@code prepareMs} = building the plan incl. loading or computing the
+     * evaluation cache; {@code chSteps}/{@code lsSteps} = completed steps of the construction heuristic / local
+     * search phase (a step is one accepted move; it is not the number of evaluated moves); {@code lsBestStep} = the
+     * local search step of the last improvement (-1 none); {@code scoreCalcs} = score calculations of all phases.
+     */
     public record Outcome(long initHard, long initSoft, long hard, long soft, long timeMs, long timeToBestMs,
-                          long moves, long movesPerSec, List<TowerOption> layout, int price, BattleResult battle) {
+                          long moves, long movesPerSec, List<TowerOption> layout, int price, BattleResult battle,
+                          long prepareMs, long chSteps, long lsSteps, long lsBestStep, long scoreCalcs) {
+        public Outcome(long initHard, long initSoft, long hard, long soft, long timeMs, long timeToBestMs,
+                       long moves, long movesPerSec, List<TowerOption> layout, int price, BattleResult battle) {
+            this(initHard, initSoft, hard, soft, timeMs, timeToBestMs, moves, movesPerSec, layout, price, battle,
+                    0, 0, 0, -1, 0);
+        }
     }
 
     private static final Map<String, String> SHORT = Map.of("LA", "LATE_ACCEPTANCE", "HC", "HILL_CLIMBING",
@@ -80,7 +92,9 @@ public final class BenchmarkRunner {
 
     /** Runs one configuration on a fresh plan of {@code scenario}. */
     public static Outcome run(Scenario scenario, Run r) {
+        long prepStart = System.nanoTime();
         DefensePlan plan = DefensePlanFactory.fromScenario(scenario, r.weights());
+        long prepareMs = (System.nanoTime() - prepStart) / 1_000_000;
         boolean chOnly = r.algorithm().equals("CH_ONLY");
         boolean initOnly = r.algorithm().equals("INIT_ONLY");
         SolverConfig config = (chOnly || initOnly ? Algorithm.LATE_ACCEPTANCE : Algorithm.valueOf(r.algorithm()))
@@ -106,7 +120,8 @@ public final class BenchmarkRunner {
             List<TowerOption> layout = plan.getPlacements().stream().filter(TowerPlacement::isActive)
                     .map(TowerPlacement::getOption).toList();
             BattleResult battle = new BattleSimulator(scenario, layout).runFullBattle(false);
-            return new Outcome(0, initSoft, 0, initSoft, 0, 0, 0, 0, layout, plan.getTotalPrice(), battle);
+            return new Outcome(0, initSoft, 0, initSoft, 0, 0, 0, 0, layout, plan.getTotalPrice(), battle,
+                    prepareMs, 0, 0, -1, 0);
         }
         if (chOnly) {
             config.setPhaseConfigList(new ArrayList<>(config.getPhaseConfigList().stream()
@@ -135,8 +150,10 @@ public final class BenchmarkRunner {
                 chScore[1] = s.hardScore();
             }
         });
-        DefensePlan solved = solver.solve(plan);
         DefaultSolver<DefensePlan> ds = (DefaultSolver<DefensePlan>) solver;
+        PhaseSteps steps = new PhaseSteps();
+        ds.addPhaseLifecycleListener(steps);
+        DefensePlan solved = solver.solve(plan);
         if (r.init().equals("CH")) {
             // the first initialised best solution is the construction heuristic's result
             initSoft = chScore[0] == Long.MIN_VALUE ? solved.getScore().softScore() : chScore[0];
@@ -147,7 +164,46 @@ public final class BenchmarkRunner {
         BattleResult battle = new BattleSimulator(scenario, layout).runFullBattle(false);
         return new Outcome(initHard, initSoft, solved.getScore().hardScore(), solved.getScore().softScore(),
                 ds.getTimeMillisSpent(), lastBest.get(), ds.getMoveEvaluationCount(), ds.getMoveEvaluationSpeed(),
-                layout, solved.getTotalPrice(), battle);
+                layout, solved.getTotalPrice(), battle, prepareMs, steps.ch, steps.ls, steps.lsBest,
+                ds.getScoreCalculationCount());
+    }
+
+    /** Counts completed steps per phase type (Timefold impl listener; the public API has no step counts). */
+    static final class PhaseSteps implements ai.timefold.solver.core.impl.phase.event.PhaseLifecycleListener<DefensePlan> {
+        long ch;
+        long ls;
+        long lsBest = -1;
+
+        @Override
+        public void phaseEnded(ai.timefold.solver.core.impl.phase.scope.AbstractPhaseScope<DefensePlan> p) {
+            String kind = p.getClass().getSimpleName();
+            if (kind.startsWith("ConstructionHeuristic")) {
+                ch += p.getNextStepIndex();
+            } else if (kind.startsWith("LocalSearch")) {
+                ls += p.getNextStepIndex();
+                lsBest = p.getBestSolutionStepIndex();
+            }
+        }
+
+        @Override
+        public void phaseStarted(ai.timefold.solver.core.impl.phase.scope.AbstractPhaseScope<DefensePlan> p) {
+        }
+
+        @Override
+        public void stepStarted(ai.timefold.solver.core.impl.phase.scope.AbstractStepScope<DefensePlan> s) {
+        }
+
+        @Override
+        public void stepEnded(ai.timefold.solver.core.impl.phase.scope.AbstractStepScope<DefensePlan> s) {
+        }
+
+        @Override
+        public void solvingStarted(ai.timefold.solver.core.impl.solver.scope.SolverScope<DefensePlan> s) {
+        }
+
+        @Override
+        public void solvingEnded(ai.timefold.solver.core.impl.solver.scope.SolverScope<DefensePlan> s) {
+        }
     }
 
     public static String csv(Scenario s, String clazz, String split, Run r, Outcome o) {
@@ -159,7 +215,9 @@ public final class BenchmarkRunner {
                 Integer.toString(o.price()), Integer.toString(s.budget()),
                 Integer.toString(o.battle().wavesCompleted()), Integer.toString(o.battle().baseHpRemaining()),
                 Integer.toString(o.battle().enemiesKilled()), Integer.toString(o.battle().enemiesLeaked()),
-                o.layout().stream().map(TowerOption::getId).collect(Collectors.joining(";")));
+                o.layout().stream().map(TowerOption::getId).collect(Collectors.joining(";")),
+                Long.toString(o.prepareMs()), Long.toString(o.chSteps()), Long.toString(o.lsSteps()),
+                Long.toString(o.lsBestStep()), Long.toString(o.scoreCalcs()));
     }
 
     /** {@code S1=2,S4=1} → that weight vector (normalised mode); anything else is a preset/profile name. */
@@ -230,6 +288,7 @@ public final class BenchmarkRunner {
             Files.writeString(out, HEADER + "\n");
         }
         List<Runnable> tasks = new ArrayList<>();
+        long wallStart = System.currentTimeMillis();
         try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(out, StandardCharsets.UTF_8,
                 StandardOpenOption.APPEND))) {
             for (Neighborhood nb : neighborhoods) {
@@ -288,5 +347,7 @@ public final class BenchmarkRunner {
                 }
             }
         }
+        RunManifest.write(Path.of(out + ".env.json"), args, threads, tasks.size(), wallStart,
+                System.currentTimeMillis());
     }
 }

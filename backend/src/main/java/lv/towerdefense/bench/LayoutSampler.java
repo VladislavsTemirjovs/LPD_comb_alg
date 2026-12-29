@@ -202,6 +202,7 @@ public final class LayoutSampler {
             Files.createDirectories(out.toAbsolutePath().getParent());
         }
         List<Runnable> tasks = new ArrayList<>();
+        long wallStart = System.currentTimeMillis();
         try (PrintWriter w = new PrintWriter(Files.newBufferedWriter(out, StandardCharsets.UTF_8))) {
             w.println(HEADER);
             for (Path file : files) {
@@ -269,6 +270,8 @@ public final class LayoutSampler {
                 }
             }
         }
+        RunManifest.write(Path.of(out + ".env.json"), args, threads, tasks.size(), wallStart,
+                System.currentTimeMillis());
     }
 
     /** The weight vectors of the {@code n} solver runs: the first {@code n} candidates of {@link WeightCandidates}. */

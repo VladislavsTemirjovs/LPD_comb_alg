@@ -85,6 +85,12 @@ class BenchmarkRunnerTest {
             assertThat(a.layout()).isEqualTo(b.layout());
             assertThat(a.moves()).isBetween(3_000L, 3_000L + 2_000L);   // the limit is checked per step
             assertThat(a.battle().wavesCompleted()).isEqualTo(b.battle().wavesCompleted()).isBetween(1, 50);
+            // effort columns (R-VER): steps are reproducible; a step is an accepted move, not an evaluated one
+            assertThat(a.lsSteps()).isEqualTo(b.lsSteps()).isPositive().isLessThanOrEqualTo(a.moves());
+            assertThat(a.lsBestStep()).isEqualTo(b.lsBestStep()).isLessThan(a.lsSteps());
+            assertThat(a.chSteps()).isEqualTo(init.equals("CH") ? XS.maxTowers() : 0);
+            assertThat(a.scoreCalcs()).isEqualTo(b.scoreCalcs()).isPositive();
+            assertThat(a.prepareMs()).isNotNegative();
         }
         var ch = BenchmarkRunner.run(XS, new BenchmarkRunner.Run("t", "x", w, "moves", 0, "CH_ONLY", "CH", 0));
         assertThat(ch.soft()).isEqualTo(ch.initSoft());
@@ -93,6 +99,18 @@ class BenchmarkRunnerTest {
         assertThat(g.soft()).isEqualTo(g.initSoft());
         assertThat(BenchmarkRunner.weights("S1=2,S5=1").weight(lv.towerdefense.domain.Criterion.S1_COVERAGE))
                 .isEqualTo(2);
+    }
+
+    @Test
+    void csvRowsMatchTheHeaderAndTheManifestHoldsNoSecrets() {
+        EvaluationWeights w = EvaluationWeights.preset("PROFILE_S1_S8");
+        var r = new BenchmarkRunner.Run("t", "PROFILE_S1_S8", w, "moves", 1_000, "TABU_SEARCH", "CH", 0);
+        String row = BenchmarkRunner.csv(XS, "xs", "other", r, BenchmarkRunner.run(XS, r));
+        assertThat(row.split(",", -1)).hasSize(BenchmarkRunner.HEADER.split(",").length);
+        var m = RunManifest.describe(new String[] {"--tag", "t"}, 2, 7, 1_000, 3_500);
+        assertThat(m).containsEntry("wallMs", 2_500L).containsEntry("threads", 2).containsEntry("runs", 7)
+                .containsKeys("java", "jvm", "os", "logicalCpus", "maxHeapMb", "cpu", "timefold", "gitCommit", "gitDirty")
+                .doesNotContainKeys("user", "host", "env", "license");
     }
 
     @Test
@@ -119,14 +137,16 @@ class BenchmarkRunnerTest {
                     "--tag", "p", xs});
             List<String> lines = java.nio.file.Files.readAllLines(out);
             assertThat(lines).hasSize(1 + 2 * 2);
-            // drop the wall-time columns (timeMs, timeToBestMs, movesPerSec) before comparing
+            // drop the wall-time columns (timeMs, timeToBestMs, movesPerSec, prepareMs) before comparing
             rows.add(lines.stream().skip(1).map(l -> {
                 String[] c = l.split(",", -1);
-                c[15] = c[16] = c[18] = "";
+                c[15] = c[16] = c[18] = c[27] = "";
                 return String.join(",", c);
             }).sorted().toList().toString());
         }
         assertThat(rows.get(1)).isEqualTo(rows.get(0)).contains("S1=2;S5=1");
+        assertThat(java.nio.file.Files.readString(dir.resolve("t3.csv.env.json")))
+                .contains("\"threads\" : 3", "\"runs\" : 4", "td-run-env/1");
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> BenchmarkRunner.main(new String[]{"--out",
                 dir.resolve("x.csv").toString(), "--control", "time", "--threads", "2", xs}))
                 .isInstanceOf(IllegalArgumentException.class);
