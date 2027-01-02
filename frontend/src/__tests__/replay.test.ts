@@ -1,6 +1,9 @@
 // P1-I3 — replay reconstruction from the event log (no physics in the frontend).
 import { describe, expect, it } from 'vitest'
-import { arcAt, buildReplay, frameAt, pointAt, project, routePath, SHOT_VISIBLE, type ReplayDoc, type ReplayEvent } from '../replay'
+import {
+  arcAt, baseDestroyed, buildReplay, frameAt, pointAt, project, routePath, SHOT_VISIBLE, waveAt, waveMarks, type ReplayDoc,
+  type ReplayEvent,
+} from '../replay'
 
 // an L-shaped route: (0,0) → (4,0) → (4,3); length 7
 const ROUTE = { id: 'r1', cells: [0, 1, 2, 3, 4].map((x) => ({ x, y: 0 })).concat([1, 2, 3].map((y) => ({ x: 4, y }))) }
@@ -85,6 +88,37 @@ describe('buildReplay / frameAt', () => {
   })
 })
 
+// U3-4 — a whole battle: two waves with the base HP carried over; the base falls in wave 2
+const fullEvents = [
+  ev(0, 'WAVE_START', { wave: 1 }),
+  ev(0, 'SPAWN', { ...enemy(1), wave: 1, x: 0, y: 0, value: 100 }),
+  ev(2, 'SHOT', { ...enemy(1), wave: 1, towerId: 'c2-1/archer', x: 2, y: 0 }),
+  ev(3, 'DEATH', { ...enemy(1), wave: 1, towerId: 'c2-1/archer', x: 3, y: 0 }),
+  ev(3, 'WAVE_END', { wave: 1, value: 100 }),
+  ev(10, 'WAVE_START', { wave: 2 }),
+  ev(10, 'SPAWN', { ...enemy(2, 'tank'), wave: 2, x: 0, y: 0, value: 500 }),
+  ev(17, 'LEAK', { ...enemy(2, 'tank'), wave: 2, x: 4, y: 3, value: -20 }),   // a leak can overshoot below 0
+  ev(17, 'BASE_DESTROYED', { wave: 2, value: -20 }),
+]
+function fullDoc(): ReplayDoc { return { ...doc(fullEvents), mode: 'FULL_BATTLE', waves: [1, 2] } }
+
+describe('whole battle (U3-4)', () => {
+  it('finds wave starts, the wave at any time and when the base fell', () => {
+    const m = waveMarks(fullDoc())
+    expect(m).toEqual([{ wave: 1, t: 0 }, { wave: 2, t: 10 }])
+    expect([waveAt(m, 0), waveAt(m, 5), waveAt(m, 9.99), waveAt(m, 10), waveAt(m, 99)]).toEqual([1, 1, 1, 2, 2])
+    expect(waveAt([], 3)).toBeNull()
+    expect(baseDestroyed(fullDoc())).toEqual({ wave: 2, t: 17 })
+    expect(baseDestroyed(doc([ev(0, 'WAVE_START')]))).toBeNull()
+  })
+  it('carries ids, kills and base HP across waves', () => {
+    const r = buildReplay(fullDoc())
+    expect(frameAt(r, 12)).toMatchObject({ spawned: 2, killed: 1, baseHp: 100 })
+    expect(frameAt(r, 12).enemies.map((e) => e.id)).toEqual([2])
+    expect(frameAt(r, 17.01)).toMatchObject({ leaked: 1, enemies: [] })
+  })
+})
+
 describe('ReplayPanel', () => {
   it('asks the server for one wave with events and plays it back with pause, speed and scrubbing', async () => {
     const { flushPromises, mount } = await import('@vue/test-utils')
@@ -141,6 +175,45 @@ describe('ReplayPanel', () => {
     expect(w.findAll('[data-enemy]')).toHaveLength(0)
     expect(w.find('[data-test="replay-hud"]').text()).toContain('nogalināti 1')
     await w.find('[data-test="replay-speed"]').setValue('8')
+    vi.unstubAllGlobals()
+  })
+  it('plays the whole battle: no wave in the request, current wave, jump to a wave, base fallen', async () => {
+    const { flushPromises, mount } = await import('@vue/test-utils')
+    const { vi } = await import('vitest')
+    const ReplayPanel = (await import('../components/ReplayPanel.vue')).default
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify({
+      scenarioId: 'xs', towers: ['c2-1/archer'], result: {}, representativeWaves: [], replay: fullDoc(),
+    }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    vi.stubGlobal('cancelAnimationFrame', () => undefined)
+    const scenario = {
+      id: 'xs', name: 'XS', map: { width: 5, height: 4, obstacles: [], routes: [ROUTE],
+        buildableCells: [{ id: 'c2-1', x: 2, y: 1 }] },
+      towerTypes: [{ id: 'archer', name: 'Archer', price: 50, range: 2 }],
+      budget: 100, maxTowers: 1, targeting: { archer: 'FIRST' as const }, rules: { version: 'r' },
+    }
+    const towers = [{ optionId: 'c2-1/archer', cellId: 'c2-1', x: 2, y: 1, towerType: 'archer', range: 2 }]
+    const w = mount(ReplayPanel, { props: { scenario, towers, request: { scenarioId: 'xs', towers: ['c2-1/archer'] } } })
+    expect(w.find('[data-test="replay-jump"]').exists()).toBe(false)
+    await w.find('[data-test="replay-load-full"]').trigger('click')
+    await flushPromises()
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ scenarioId: 'xs', towers: ['c2-1/archer'], events: true })
+    expect(w.find('[data-test="replay-current-wave"]').text()).toBe('vilnis 1 / 50')
+    expect((w.find('[data-test="replay-speed"]').element as HTMLSelectElement).value).toBe('16')   // long battle: faster
+    expect(w.findAll('#replay-wave-marks option').map((o) => o.attributes('value'))).toEqual(['0', '10'])
+    await w.find('[data-test="replay-jump"]').setValue('2')
+    expect((w.find('[data-test="replay-scrub"]').element as HTMLInputElement).value).toBe('10')
+    expect(w.find('[data-test="replay-current-wave"]').text()).toBe('vilnis 2 / 50')
+    expect(w.find('[data-test="replay-fallen"]').exists()).toBe(false)
+    await w.find('[data-test="replay-scrub"]').setValue('17.02')
+    expect(w.find('[data-test="replay-fallen"]').text()).toBe('bāze krita 2. vilnī')
+    expect(w.find('[data-test="replay-base"]').text()).toContain('bāzes HP 0 / 100')
+    // back to a single wave: no wave selector, the request carries the wave
+    await w.find('[data-test="replay-load"]').trigger('click')
+    await flushPromises()
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).wave).toBe(1)
+    expect(w.find('[data-test="replay-jump"]').exists()).toBe(false)
     vi.unstubAllGlobals()
   })
 })

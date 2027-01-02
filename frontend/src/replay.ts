@@ -253,7 +253,42 @@ export function frameAt(r: Replay, t: number): Frame {
       heading: path ? headingOf(path, s) : 0,
     })
   }
-  const shots = r.shots.filter((s) => s.t <= t && t - s.t < SHOT_VISIBLE)
+  // shots are in time order (the event log is); binary search keeps this cheap in a full battle (10 000+ shots)
+  const shots: Shot[] = []
+  let lo = 0
+  let hi = r.shots.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (r.shots[mid].t <= t - SHOT_VISIBLE) lo = mid + 1
+    else hi = mid
+  }
+  for (let i = lo; i < r.shots.length && r.shots[i].t <= t; i++) shots.push(r.shots[i])
   const baseHp = lastAtOrBefore(r.baseHp, t)?.hp ?? r.doc.baseHp
   return { t, enemies, shots, baseHp, killed, leaked, spawned }
+}
+
+/** U3-4: start of each wave in the log (WAVE_START), in time order; one entry for an independent wave. */
+export interface WaveMark { wave: number; t: number }
+
+export function waveMarks(doc: ReplayDoc): WaveMark[] {
+  return doc.events.filter((e) => e.type === 'WAVE_START').map((e) => ({ wave: e.wave, t: e.time }))
+}
+
+/** The wave running at battle time t (the last one started at or before t); the first wave before it starts. */
+export function waveAt(marks: WaveMark[], t: number): number | null {
+  if (marks.length === 0) return null
+  let lo = 0
+  let hi = marks.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (marks[mid].t <= t) lo = mid + 1
+    else hi = mid
+  }
+  return marks[Math.max(0, lo - 1)].wave
+}
+
+/** When and in which wave the base fell (BASE_DESTROYED), or null if it survived. */
+export function baseDestroyed(doc: ReplayDoc): WaveMark | null {
+  const e = doc.events.find((x) => x.type === 'BASE_DESTROYED')
+  return e ? { wave: e.wave, t: e.time } : null
 }
