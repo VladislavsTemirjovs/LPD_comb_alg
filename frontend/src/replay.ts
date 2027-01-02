@@ -196,7 +196,16 @@ function lastAtOrBefore<T extends { t: number }>(list: T[], t: number): T | unde
   return out
 }
 
-export interface EnemyFrame { id: number; type: string; x: number; y: number; hpFraction: number; slowed: boolean }
+export interface EnemyFrame {
+  id: number
+  type: string
+  x: number
+  y: number
+  hpFraction: number
+  slowed: boolean
+  /** Direction of travel along the route (radians, SVG axes: 0 = +x, π/2 = +y). */
+  heading: number
+}
 
 export interface Frame {
   t: number
@@ -206,6 +215,13 @@ export interface Frame {
   killed: number
   leaked: number
   spawned: number
+}
+
+/** Direction of travel at arc length s (from the route just before and after s). */
+export function headingOf(p: RoutePath, s: number): number {
+  const a = pointAt(p, Math.max(0, s - 0.05))
+  const b = pointAt(p, Math.min(p.length, s + 0.05))
+  return a.x === b.x && a.y === b.y ? 0 : Math.atan2(b.y - a.y, b.x - a.x)
 }
 
 /** How long a SHOT line and a slow tint stay visible (seconds of battle time). */
@@ -227,12 +243,14 @@ export function frameAt(r: Replay, t: number): Frame {
       continue
     }
     const path = r.paths.get(tr.routeId)
-    const p = path ? pointAt(path, arcAt(tr, t)) : { x: 0, y: 0 }
+    const s = arcAt(tr, t)
+    const p = path ? pointAt(path, s) : { x: 0, y: 0 }
     const hp = lastAtOrBefore(tr.hp, t)?.hp ?? tr.maxHp
     const slow = lastAtOrBefore(tr.slows, t)
     enemies.push({
       id: tr.id, type: tr.type, x: p.x, y: p.y, hpFraction: tr.maxHp > 0 ? hp / tr.maxHp : 1,
       slowed: slow != null && t - slow.t < SLOW_VISIBLE,
+      heading: path ? headingOf(path, s) : 0,
     })
   }
   const shots = r.shots.filter((s) => s.t <= t && t - s.t < SHOT_VISIBLE)

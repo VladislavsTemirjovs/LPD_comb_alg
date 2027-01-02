@@ -26,7 +26,7 @@ Timefold Enterprise licence attēlā **nav iekļauta**, to pievieno palaišanas 
 ```bash
 docker run --rm -p 8081:8080 \
   -v /ceļš/uz/timefold-license.pem:/run/secrets/timefold-license.pem:ro \
-  vladislavstemirjovs/tower-defense-optimizer:1.1.0
+  vladislavstemirjovs/tower-defense-optimizer:1.2.0
 # atver http://localhost:8081
 ```
 
@@ -106,7 +106,7 @@ uz lēnāka datora var dot nedaudz citu score; XS piemēros rezultāts ir precī
 | T5 | `v07-s-12x12`, budžets 300, torņu skaits 4, Kalibrētie svari, Tabu Search, 15 s | *Optimizēt*, *Simulēt kauju* | derīgs, `0hard/628515soft`, 2 Cannon + 2 Archer; kauja 45/50 |
 | T6 | pēc T1, panelis *Manuāla izvietošana* (vajag licenci) | *Ņemt optimizētāja risinājumu* → *Novērtēt* | tas pats `0hard/650143soft` |
 | T7 | turpinājums T6 (vajag licenci) | uzklikšķini uz viena Archer torņa (klikšķis maina tipu Archer → Cannon → Magic → Ice → tukšs) → *Novērtēt* | statusā „pārsniegts ierobežojums”, cena 350 / 300; score `-50hard/…`, ierobežojums „Budget overflow” |
-| T8 | rezultāts pēc T1 | sadaļā *Kaujas atskaņošana* vilnis 25 → *Atskaņot vilni*; pamēģini pauzi, ātrumu un slīdni | ienaidnieki iet pa maršrutu, torņi šauj, vilnis 25 pilnībā atvairīts |
+| T8 | rezultāts pēc T1 | sadaļā *Kaujas atskaņošana* vilnis 25 → *Atskaņot vilni*; pamēģini pauzi, ātrumu un slīdni | ienaidnieki (goblins, skrējējs, bruņinieks, ogrs) iet pa maršrutu, torņi pagriežas un šauj (bultas, lādiņi ar sprādzienu, zibens, sals), vilnis 25 pilnībā atvairīts; animācijas var izslēgt ar izvēles rūtiņu *animācijas* |
 | T9 | `v08-m-20x20`, Vienādi svari, laiks 120 s | *Optimizēt*, pēc dažām sekundēm *Apturēt* | darba fāze `STOPPED`, labākais atrastais risinājums paliek redzams |
 | T10 | *Ielādēt scenāriju (JSON)* → `datasets/examples/zigzag-10x8.json`, Tabu Search, 10 s | *Optimizēt*, *Simulēt kauju* | sarakstā „📄 example-zigzag-10x8 — 10×8, 1 maršr., 51 šūnas”; derīgs risinājums, kauja ≈ 39/50 |
 | T11 | ielādē `datasets/d6/d1-xl-s15.json` (neredzētā test2, XL 32×32) | *Optimizēt* (30 s), *Simulēt kauju* | karte 32×32 ar 3 maršrutiem; derīgs (`0hard/…`), ap 10 torņiem; kauja 50/50 |
@@ -118,7 +118,7 @@ kritēriju tabula ar svariem un robežām U, torņi, maršruti un S8 pāri; *Tim
 
 ```bash
 cd backend && ./mvnw test        # 305 testi (JUnit 5; Timefold ConstraintVerifier, simulators, REST, benchmark rīki)
-cd frontend && npm test          # Vitest
+cd frontend && npm test          # Vitest, 45 testi
 ```
 
 ## Benchmarki

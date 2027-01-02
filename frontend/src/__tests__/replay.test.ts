@@ -121,7 +121,22 @@ describe('ReplayPanel', () => {
     expect(w.find('[data-test="replay-toggle"]').text()).toBe('Turpināt')
     await w.find('[data-test="replay-scrub"]').setValue('2')
     expect(w.findAll('[data-enemy]')).toHaveLength(1)
+    // U3-1: animations on by default — the Archer shot is an arrow in flight and the bow turns to the target
+    expect((w.find('[data-test="replay-fx"]').element as HTMLInputElement).checked).toBe(true)
+    expect(w.findAll('[data-fx="arrow"]')).toHaveLength(1)
+    const bow = w.findAll('[data-tower] [data-weapon="archer"]')
+    expect(bow).toHaveLength(1)
+    expect(bow[0].attributes('transform')).not.toMatch(/translate\(0,0\)$/)   // U3-2: aim data reached the map (recoil after the shot)
+    expect(w.findAll('[data-enemy] [data-sprite]')).toHaveLength(1)       // U3-2: enemy figure, not a dot
+    expect(w.findAll('.enemy-dot')).toHaveLength(0)
+    expect(w.findAll('.shot')).toHaveLength(0)
+    // animations off: the plain shot line and round enemy markers as before
+    await w.find('[data-test="replay-fx"]').setValue(false)
+    expect(w.findAll('[data-fx="arrow"]')).toHaveLength(0)
     expect(w.findAll('.shot')).toHaveLength(1)
+    expect(w.findAll('.enemy-dot')).toHaveLength(1)
+    expect(w.findAll('[data-enemy] [data-sprite]')).toHaveLength(0)
+    await w.find('[data-test="replay-fx"]').setValue(true)
     await w.find('[data-test="replay-scrub"]').setValue('3')
     expect(w.findAll('[data-enemy]')).toHaveLength(0)
     expect(w.find('[data-test="replay-hud"]').text()).toContain('nogalināti 1')

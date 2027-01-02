@@ -1,11 +1,14 @@
 <script setup lang="ts">
 // P1-I3 — plays back one wave of the independent battle simulation from the backend's timestamped event log
 // (POST /api/simulate with wave + events). Pause, speed and wave selection; nothing is re-simulated here.
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, provide, ref, watch } from 'vue'
 import { api, type Scenario } from '../api'
 import type { PlacedTower } from '../geometry'
 import { buildReplay, frameAt, type Replay, type ReplayDoc } from '../replay'
+import { buildFx, fxFrame, kindOf, type FxTimeline } from '../replayFx'
+import { REPLAY_VIEW } from '../replayView'
 import MapView from './MapView.vue'
+import ReplayOverlay from './ReplayOverlay.vue'
 
 const props = withDefaults(defineProps<{
   scenario: Scenario
@@ -24,6 +27,9 @@ const playing = ref(false)
 const loading = ref(false)
 const error = ref<string | null>(null)
 const replay = ref<Replay | null>(null)
+const fxLine = ref<FxTimeline | null>(null)
+/** U3-1: animated enemies, towers, projectiles and effects; off by default when the OS asks for reduced motion. */
+const animate = ref(!(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches))
 let raf = 0
 let last = 0
 
@@ -32,6 +38,19 @@ watch(() => props.request, () => { stop(); replay.value = null }, { deep: true }
 
 const frame = computed(() => (replay.value ? frameAt(replay.value, t.value) : null))
 const towerPos = computed(() => new Map(props.towers.map((tw) => [tw.optionId, tw])))
+const fx = computed(() => {
+  if (!animate.value || !replay.value || !fxLine.value || !frame.value) return null
+  const at = new Map(frame.value.enemies.map((e) => [e.id, e]))
+  return fxFrame(fxLine.value, replay.value.doc, t.value, (id) => at.get(id) ?? null)
+})
+/** Shot lines of towers without an animation (unknown kind), or all of them when animations are off. */
+const plainShots = computed(() => (frame.value?.shots ?? []).filter((sh) => !animate.value
+  || kindOf(towerPos.value.get(sh.towerId)?.towerType ?? '') === 'other'))
+
+/** U3-2: the frame for the map's moving layer and tower weapons (read by ReplayOverlay and TowerSprite only). */
+provide(REPLAY_VIEW, computed(() => (frame.value
+  ? { frame: frame.value, fx: fx.value, plainShots: plainShots.value, towerPos: towerPos.value, t: t.value }
+  : null)))
 
 async function load() {
   stop()
@@ -41,11 +60,13 @@ async function load() {
     const res = await api.simulate({ ...props.request, wave: wave.value, events: true })
     if (!res?.replay) throw new Error('serveris neatgrieza replay')
     replay.value = buildReplay(res.replay as ReplayDoc)
+    fxLine.value = buildFx(replay.value.doc, replay.value.duration)
     t.value = 0
     play()
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e)
     replay.value = null
+    fxLine.value = null
   } finally {
     loading.value = false
   }
@@ -74,8 +95,6 @@ function stop() {
 }
 onUnmounted(stop)
 
-const ENEMY_LETTER: Record<string, string> = { normal: 'N', fast: 'F', armored: 'A', tank: 'T' }
-const letter = (type: string) => ENEMY_LETTER[type] ?? type.charAt(0).toUpperCase()
 </script>
 
 <template>
@@ -94,6 +113,7 @@ const letter = (type: string) => ENEMY_LETTER[type] ?? type.charAt(0).toUpperCas
             <option v-for="s in SPEEDS" :key="s" :value="s">{{ s }}×</option>
           </select>
         </label>
+        <label class="inline"><input v-model="animate" type="checkbox" data-test="replay-fx" /> animācijas</label>
         <input v-model.number="t" class="scrub" type="range" min="0" :max="replay.duration" step="0.05"
                aria-label="Kaujas laiks" data-test="replay-scrub" @input="stop()" />
       </template>
@@ -104,7 +124,7 @@ const letter = (type: string) => ENEMY_LETTER[type] ?? type.charAt(0).toUpperCas
     <template v-if="replay && frame">
       <div class="hud" data-test="replay-hud">
         <span>t = {{ frame.t.toFixed(2) }} / {{ replay.duration.toFixed(2) }} s</span>
-        <span>bāzes HP <strong>{{ frame.baseHp }}</strong> / {{ replay.doc.baseHp }}</span>
+        <span :class="{ 'base-hit': fx?.leaking }" data-test="replay-base">bāzes HP <strong>{{ frame.baseHp }}</strong> / {{ replay.doc.baseHp }}</span>
         <span>uz kartes {{ frame.enemies.length }}</span>
         <span>nogalināti {{ frame.killed }}</span>
         <span>izlaisti {{ frame.leaked }}</span>
@@ -112,20 +132,15 @@ const letter = (type: string) => ENEMY_LETTER[type] ?? type.charAt(0).toUpperCas
       </div>
       <MapView :scenario="scenario" :towers="towers">
         <template #overlay="{ c, s }">
-          <g class="shots">
-            <line v-for="(sh, i) in frame.shots" :key="`s${i}`" :x1="c(towerPos.get(sh.towerId)?.x ?? sh.x)"
-                  :y1="c(towerPos.get(sh.towerId)?.y ?? sh.y)" :x2="c(sh.x)" :y2="c(sh.y)" class="shot" />
-          </g>
-          <g v-for="e in frame.enemies" :key="`e${e.id}`" class="enemy" :data-enemy="e.id">
-            <circle :cx="c(e.x)" :cy="c(e.y)" :r="s * 0.22" :class="['enemy-dot', { slowed: e.slowed }]" />
-            <text :x="c(e.x)" :y="c(e.y) + 3" class="enemy-letter">{{ letter(e.type) }}</text>
-            <rect :x="c(e.x) - s * 0.25" :y="c(e.y) - s * 0.36" :width="s * 0.5" height="3" class="hp-bg" />
-            <rect :x="c(e.x) - s * 0.25" :y="c(e.y) - s * 0.36" :width="s * 0.5 * e.hpFraction" height="3"
-                  class="hp" />
-          </g>
+          <ReplayOverlay :c="c" :s="s" />
         </template>
       </MapView>
-      <p class="legend-line">Pretinieki: N parasts · F ātrs · A bruņots · T tanks; zila mala = palēnināts (Ice);
+      <p v-if="fx" class="legend-line" data-test="replay-legend">Pretinieki: goblins ar vāli = parasts (N), oranžs
+        skrējējs = ātrs (F), bruņinieks ar vairogu = bruņots (A), liels ogrs ar ragiem = tanks (T); zils aplis zem kājām
+        un bālākas krāsas = palēnināts (Ice); balts uzzibsnījums = trāpījums; josla = atlikušais HP. Šāviņi: bulta
+        (Archer), lode ar sprādzienu (Cannon), zibens un ķēde (Magic), sals (Ice). Animācija tikai attēlo simulatora
+        notikumus; šāviņa ceļš starp šāvienu un trāpījumu ir interpolēts.</p>
+      <p v-else class="legend-line">Pretinieki: N parasts · F ātrs · A bruņots · T tanks; zila mala = palēnināts (Ice);
         josla = atlikušais HP; līnija = šāviens.</p>
     </template>
   </div>
@@ -136,11 +151,6 @@ const letter = (type: string) => ENEMY_LETTER[type] ?? type.charAt(0).toUpperCas
 .controls input[type='number'] { width: 64px; }
 .scrub { flex: 1 1 200px; }
 .hud { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; margin: 6px 0; font-variant-numeric: tabular-nums; }
-.enemy-dot { fill: #2b2f38; stroke: #ffffff; stroke-width: 1.5; }
-.enemy-dot.slowed { stroke: #257de0; stroke-width: 2.5; }
-.enemy-letter { font-size: 8px; font-weight: 700; fill: #ffffff; text-anchor: middle; pointer-events: none; }
-.hp-bg { fill: #d9dce3; }
-.hp { fill: #00a37a; }
-.shot { stroke: #191919; stroke-width: 1; opacity: .55; }
+.base-hit strong { color: #e5484d; }
 .legend-line { font-size: 12px; color: #666666; margin: 6px 0 0; }
 </style>

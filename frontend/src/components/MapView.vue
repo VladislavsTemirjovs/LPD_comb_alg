@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import type { BuildableCell, Scenario } from '../api'
 import { coverageCount, typeColor, typeLetter, type PlacedTower } from '../geometry'
+import TowerSprite from './TowerSprite.vue'
 
 const props = withDefaults(defineProps<{
   scenario: Scenario
@@ -82,14 +83,18 @@ function tooltipStyle(t: PlacedTower) {
                   :class="{ active: hovered === t.optionId, dim: hovered && hovered !== t.optionId }"
                   :style="{ stroke: typeColor(typeIds, t.towerType), fill: typeColor(typeIds, t.towerType) }" />
         </template>
-        <!-- towers: colour + letter (identity never by colour alone) -->
+      </svg>
+      <!-- U3-2: towers and the replay's moving layer in their own SVG on top (own compositing layer), so a replay
+           frame repaints only these and not the whole grid, routes and ranges below. Same viewBox and size. -->
+      <svg :viewBox="`0 0 ${scenario.map.width * S} ${scenario.map.height * S}`" class="top-layer" aria-hidden="true">
+        <!-- towers: U3-2 picture (weapon shape) + band in the type colour + letter (identity never by colour alone) -->
         <g v-for="t in towers" :key="t.optionId" class="tower" :data-tower="t.optionId"
            @mouseenter="hovered = t.optionId" @mouseleave="hovered = null"
            @click="editable && emit('cellClick', { id: t.cellId, x: t.x, y: t.y })">
           <circle :cx="c(t.x)" :cy="c(t.y)" :r="S * 0.5" fill="transparent" />
-          <circle :cx="c(t.x)" :cy="c(t.y)" :r="S * 0.34" :style="{ fill: typeColor(typeIds, t.towerType) }"
-                  class="tower-dot" />
-          <text :x="c(t.x)" :y="c(t.y) + 4.5" class="tower-letter">{{ typeLetter(t.towerType) }}</text>
+          <TowerSprite :transform="`translate(${c(t.x)},${c(t.y)}) scale(${S / 32})`" :type="t.towerType"
+                       :color="typeColor(typeIds, t.towerType)" :letter="typeLetter(t.towerType)"
+                       :aim-id="t.optionId" />
         </g>
         <!-- P1-I3: battle replay layer (enemies, shots) drawn by the parent in map units -->
         <slot name="overlay" :c="c" :s="S" />
@@ -103,7 +108,9 @@ function tooltipStyle(t: PlacedTower) {
     </div>
     <ul class="legend" data-test="legend">
       <li v-for="t in scenario.towerTypes" :key="t.id">
-        <span class="swatch dot" :style="{ background: typeColor(typeIds, t.id) }">{{ typeLetter(t.id) }}</span>
+        <svg class="swatch-tower" viewBox="-14 -17 28 32" aria-hidden="true">
+          <TowerSprite :type="t.id" :color="typeColor(typeIds, t.id)" :letter="typeLetter(t.id)" />
+        </svg>
         {{ t.name }} ({{ t.price }}, r {{ t.range }})
       </li>
       <li><span class="swatch" style="background: var(--path-0)" /> ceļš nepārklāts</li>
@@ -134,6 +141,8 @@ function tooltipStyle(t: PlacedTower) {
 .map-tools .hint { margin: 0; }
 .map-frame { position: relative; max-width: 720px; }
 svg { width: 100%; height: auto; display: block; background: var(--surface-1); border: 1px solid #d9dce3; border-radius: 6px; }
+.top-layer { position: absolute; inset: 0; pointer-events: none; background: none; border-color: transparent; will-change: transform; }
+.top-layer .tower { pointer-events: auto; }
 .cell { fill: var(--buildable); stroke: #e3e5ea; }
 .cell.editable { cursor: pointer; }
 .cell.editable:hover { fill: #e4ecf8; }
@@ -146,12 +155,11 @@ svg { width: 100%; height: auto; display: block; background: var(--surface-1); b
 .range.active { fill-opacity: .16; stroke-dasharray: none; stroke-width: 2; }
 .range.dim { opacity: .3; }
 .tower { cursor: default; }
-.tower-dot { stroke: var(--surface-1); stroke-width: 2; }
-.tower-letter { font-size: 12px; font-weight: 700; text-anchor: middle; fill: var(--text-primary); pointer-events: none; }
 .tooltip { position: absolute; transform: translateY(-50%); background: #1d2433; color: #fff; font-size: 12px; padding: 6px 8px; border-radius: 4px; pointer-events: none; width: 200px; line-height: 1.4; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; padding: 0; margin: 8px 0 0; font-size: 12px; color: var(--text-secondary); }
 .legend li { display: flex; align-items: center; gap: 5px; }
 .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; }
+.swatch-tower { width: 20px; height: 22px; }
 .swatch.dot { width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 700; text-align: center; line-height: 16px; color: var(--text-primary); }
 .base-swatch { border: 2.5px solid var(--text-primary); box-sizing: border-box; }
 </style>
