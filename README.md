@@ -26,7 +26,7 @@ Timefold Enterprise licence attēlā **nav iekļauta**, to pievieno palaišanas 
 ```bash
 docker run --rm -p 8081:8080 \
   -v /ceļš/uz/timefold-license.pem:/run/secrets/timefold-license.pem:ro \
-  vladislavstemirjovs/tower-defense-optimizer:1.4.0
+  vladislavstemirjovs/tower-defense-optimizer:1.5.0
 # atver http://localhost:8081
 ```
 
@@ -131,6 +131,8 @@ kritēriju tabula ar svariem un robežām U, torņi, maršruti un S8 pāri; *Tim
 cd backend && ./mvnw test        # 305 testi (JUnit 5; Timefold ConstraintVerifier, simulators, REST, benchmark rīki)
 cd frontend && npm test          # Vitest, 48 testi
 ```
+
+Kā soli pa solim atkārtot visus testus, Docker pārbaudi un benchmark rezultātus: [`ATKARTOSANA.md`](ATKARTOSANA.md).
 
 ## Benchmarki
 

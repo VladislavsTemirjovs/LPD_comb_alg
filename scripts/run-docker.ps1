@@ -2,7 +2,7 @@
 # PowerShell version of run-docker.sh for Windows (Windows PowerShell 5.1 and PowerShell 7), Docker Desktop running.
 #
 # Usage:   powershell -ExecutionPolicy Bypass -File scripts\run-docker.ps1 [-License C:\path\timefold-license.pem]
-#                      [-Port 8081] [-Tag 1.4.0] [-Name td-optimizer]
+#                      [-Port 8081] [-Tag 1.5.0] [-Name td-optimizer]
 # Env:     PORT, TAG, TD_NAME, TIMEFOLD_LICENSE_PATH (used when the matching parameter is not given)
 #
 # The license is looked up in this order: -License, $env:TIMEFOLD_LICENSE_PATH, $HOME\timefold-license.pem. Its
@@ -27,7 +27,7 @@ function Invoke-Docker {
   return @{ Code = $LASTEXITCODE; Text = $text }
 }
 
-if (-not $Tag) { $Tag = if ($env:TAG) { $env:TAG } else { '1.4.0' } }
+if (-not $Tag) { $Tag = if ($env:TAG) { $env:TAG } else { '1.5.0' } }
 if (-not $Name) { $Name = if ($env:TD_NAME) { $env:TD_NAME } else { 'td-optimizer' } }
 if ($Port -le 0) { $Port = if ($env:PORT) { [int]$env:PORT } else { 8081 } }
 $Image = "vladislavstemirjovs/tower-defense-optimizer:$Tag"
