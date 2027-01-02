@@ -121,6 +121,8 @@ function onFile(e: Event) {
         <option v-for="a in algorithms" :key="a" :value="a">{{ ALGORITHM_LABELS[a] ?? a }}</option>
       </select>
     </label>
+    <p v-if="settings.algorithm === 'AUTO'" class="hint" data-test="algorithm-auto-hint">Tabu Search (TS) kartēm līdz
+      400 šūnām (20×20), citādi Simulated Annealing (SA).</p>
 
     <div class="row">
       <label>

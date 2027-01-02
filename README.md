@@ -26,7 +26,7 @@ Timefold Enterprise licence attēlā **nav iekļauta**, to pievieno palaišanas 
 ```bash
 docker run --rm -p 8081:8080 \
   -v /ceļš/uz/timefold-license.pem:/run/secrets/timefold-license.pem:ro \
-  vladislavstemirjovs/tower-defense-optimizer:1.2.0
+  vladislavstemirjovs/tower-defense-optimizer:1.4.0
 # atver http://localhost:8081
 ```
 

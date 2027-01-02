@@ -22,7 +22,7 @@ export const PHASE_LABELS: Record<string, string> = {
 }
 
 export const ALGORITHM_LABELS: Record<string, string> = {
-  AUTO: 'Automātiski (Tabu Search līdz 20×20, Simulated Annealing lielākām kartēm)',
+  AUTO: 'Automātiski (TS līdz 20×20, lielākām SA)',
   LATE_ACCEPTANCE: 'Late Acceptance',
   HILL_CLIMBING: 'Hill Climbing',
   TABU_SEARCH: 'Tabu Search',
